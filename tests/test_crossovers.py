@@ -270,6 +270,25 @@ def test_component_b_sweeps_every_dataset_and_copy_number_with_three_classifiers
 
 
 @pytest.mark.torch
+def test_the_summary_gathers_datasets_swept_in_separate_runs(synthetic, tmp_path):
+    """A sweep run one dataset at a time ends with the summary of all of them."""
+    pytest.importorskip("torch")
+    from pgm_complexity.bench.components import component_B
+
+    for name in ("skin", "letter"):
+        args = SimpleNamespace(
+            seed=1, reps=1, nmax=80, sweep=[40, 80], copies=[2],
+            sweep_datasets=[name], outdir=str(tmp_path),
+        )  # fmt: skip
+        component_B(args)
+
+    with open(tmp_path / "componentB" / "componentB_summary.csv") as fh:
+        summary = list(csv.DictReader(fh))
+    assert [r["dataset"] for r in summary[:: 3 * 4]] == ["skin", "letter"]
+    assert len(summary) == 2 * 3 * 4
+
+
+@pytest.mark.torch
 def test_component_a_reads_the_copy_numbers_of_pgm_select(synthetic, tmp_path):
     pytest.importorskip("torch")
     from pgm_complexity.bench.components import component_A

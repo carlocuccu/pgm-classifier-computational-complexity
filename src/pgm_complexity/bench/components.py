@@ -21,9 +21,6 @@ from pgm_complexity.bench.io import (
 from pgm_complexity.bench.measure import measure
 from pgm_complexity.config import SWEEP_TEST, SWEEPS
 from pgm_complexity.crossovers import (
-    PAIR_DENSE_FEATURES,
-    PAIR_DENSE_RC,
-    PAIR_FEATURES_RC,
     SUMMARY_FIELDS,
     crossover_table,
     dense_features_crossover_table,
@@ -32,7 +29,6 @@ from pgm_complexity.crossovers import (
     format_features_table,
     format_summary,
     format_table,
-    summary_records,
 )
 from pgm_complexity.figures import plot_B
 from pgm_complexity.sweep import settings
@@ -195,14 +191,19 @@ def component_B(args):
     empirical crossovers of the three pairs, against the thresholds where the
     cost model gives one.
 
-    Each dataset is written to ``componentB/<name>/``; the crossovers of every
-    dataset are gathered in ``componentB/componentB_summary.csv``.
+    Each dataset is written to ``componentB/<name>/``. The crossovers are
+    gathered in ``componentB/componentB_summary.csv`` from every dataset
+    directory present, not only those of this invocation, so that a sweep run
+    one dataset at a time, or resumed, ends with the same summary.
     """
-    root = _outdir(args) / "componentB"
+    from pgm_complexity.paper import b_summary, load_b_runs
+
+    outdir = _outdir(args)
+    root = outdir / "componentB"
     names = list(getattr(args, "sweep_datasets", None) or SWEEPS)
-    summary = []
     for name in names:
-        summary.extend(_sweep(name, args, root / name))
+        _sweep(name, args, root / name)
+    summary = b_summary(load_b_runs(outdir))
 
     with open(root / "componentB_summary.csv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=SUMMARY_FIELDS)
@@ -221,7 +222,7 @@ def _write_table(path: Path, fields, records) -> None:
 
 
 def _sweep(name, args, outdir: Path):
-    """The sweep of one dataset; returns its records for the summary."""
+    """The sweep of one dataset, written to ``outdir``."""
     outdir.mkdir(parents=True, exist_ok=True)
     factories = get_classifiers()
     X, y = load_dataset(name)
@@ -357,14 +358,3 @@ def _sweep(name, args, outdir: Path):
             )
     except Exception as exc:  # matplotlib optional
         print(f"[B] plot skipped ({exc}); use componentB.csv")
-
-    return summary_records(
-        name,
-        d_raw,
-        l,
-        {
-            PAIR_DENSE_RC: table,
-            PAIR_DENSE_FEATURES: dense_features,
-            PAIR_FEATURES_RC: features_table,
-        },
-    )

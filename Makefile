@@ -66,8 +66,8 @@ numbers:
 
 # The full reproduction, in the order of the deposited run. It overwrites the
 # files in results_benchmark/, results_selection/ and results_diagnostics/
-# (`git status` shows what changed). Component B sweeps the Skin Segmentation
-# dataset up to N = 8000 and takes hours on one core; Component A and the POVM
+# (`git status` shows what changed). Component B sweeps four datasets, up to
+# N = 16000, and takes about half a day on one core; Component A and the POVM
 # diagnostics reach about 200 GB of memory (car and ecoli at c = 9). This is
 # the long path, not a smoke test. `make test` is the quick one.
 repro: estimators data

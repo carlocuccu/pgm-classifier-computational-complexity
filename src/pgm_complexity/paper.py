@@ -51,21 +51,56 @@ def bold(text: str, is_best: bool) -> str:
 def load(results: Path):
     """Component A, and the Component B run of every swept dataset as
     {dataset: (rows, meta)}."""
-    from pgm_complexity.sweep import componentB_dirs
-
     a = {
         (r["method"], r["dataset"]): r
         for r in csv.DictReader((results / "componentA.csv").open())
     }
     a_meta = json.loads((results / "componentA_meta.json").read_text())
-    b_runs = {
+    return a, a_meta, load_b_runs(results)
+
+
+def load_b_runs(results: Path):
+    """The Component B run of every swept dataset, as {dataset: (rows, meta)}."""
+    from pgm_complexity.sweep import componentB_dirs
+
+    return {
         name: (
             list(csv.DictReader((path / "componentB.csv").open())),
             json.loads((path / "componentB_meta.json").read_text()),
         )
         for name, path in componentB_dirs(results).items()
     }
-    return a, a_meta, b_runs
+
+
+def b_summary(b_runs):
+    """The crossovers of the three pairs, for every dataset of ``b_runs``, as
+    the records of ``componentB_summary.csv``."""
+    from pgm_complexity.crossovers import (
+        PAIR_DENSE_FEATURES,
+        PAIR_DENSE_RC,
+        PAIR_FEATURES_RC,
+        crossover_table,
+        dense_features_crossover_table,
+        features_crossover_table,
+        summary_records,
+    )
+
+    summary = []
+    for name, (b, b_meta) in b_runs.items():
+        infos = _thresholds_by_c(b, b_meta)
+        summary.extend(
+            summary_records(
+                name,
+                b_meta.get("d_raw", int(float(b[0]["d"]))),
+                b_meta.get("l", int(float(b[0]["l"]))),
+                {
+                    PAIR_DENSE_RC: crossover_table(b, infos),
+                    PAIR_DENSE_FEATURES: dense_features_crossover_table(b, infos),
+                    PAIR_FEATURES_RC: features_crossover_table(b),
+                },
+            )
+        )
+    return summary
 
 
 def component_a_table(a, a_meta) -> str:
@@ -182,38 +217,16 @@ def _cells(b, c, method=None):
 
 def component_b_report(b_runs) -> None:
     """Every dataset of the sweep, then the summary of the crossovers."""
-    from pgm_complexity.crossovers import (
-        PAIR_DENSE_FEATURES,
-        PAIR_DENSE_RC,
-        PAIR_FEATURES_RC,
-        crossover_table,
-        dense_features_crossover_table,
-        features_crossover_table,
-        format_summary,
-        summary_records,
-    )
+    from pgm_complexity.crossovers import format_summary
 
     print()
     print("=" * 78)
     print("COMPONENT B")
     print("=" * 78)
 
-    summary = []
     for name, (b, b_meta) in b_runs.items():
         _component_b_dataset(name, b, b_meta)
-        infos = _thresholds_by_c(b, b_meta)
-        summary.extend(
-            summary_records(
-                name,
-                b_meta.get("d_raw", int(float(b[0]["d"]))),
-                b_meta.get("l", int(float(b[0]["l"]))),
-                {
-                    PAIR_DENSE_RC: crossover_table(b, infos),
-                    PAIR_DENSE_FEATURES: dense_features_crossover_table(b, infos),
-                    PAIR_FEATURES_RC: features_crossover_table(b),
-                },
-            )
-        )
+    summary = b_summary(b_runs)
 
     print("\n" + "-" * 78)
     print("Summary over the datasets: training-time crossover, N at which the")
