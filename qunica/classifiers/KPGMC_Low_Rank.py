@@ -41,11 +41,17 @@ class KPGM(BaseEstimator, ClassifierMixin):
         'features': let Y (N x d_sym) be the feature matrix whose rows are
         the explicit degree-c features of the homogeneous polynomial kernel
         (the reduced vectors of the Rc-PGM), so that G^c = Y Y^T and
-        K = (W^{1/2} Y)(W^{1/2} Y)^T. The thin SVD of W^{1/2} Y gives the
-        nonzero spectrum of K and its eigenvectors without forming K,
-        in O(N d d_sym + N d_sym min(N, d_sym)) time and O(N d_sym) memory.
+        K = (W^{1/2} Y)(W^{1/2} Y)^T. The thin SVD W^{1/2} Y = U S V^T gives
+        the nonzero spectrum of K, S^2, without forming K, in
+        O(N d d_sym + N d_sym min(N, d_sym)) time and O(N d_sym) memory.
+        With U_r, V_r the singular vectors retained by `tol` and U_{r,j} the
+        rows of U_r of class j, the PGM element of class j is
+        E_j = V_r M_j V_r^T with M_j = U_{r,j}^T U_{r,j} (r x r). The fitted
+        model stores V_r (d_sym x r) and the M_j, not the training samples,
+        and scores a test state z as p^T M_j p with p = V_r^T y(z), in
+        O(d d_sym + r d_sym + l r^2) time per sample, independent of N.
         'auto': 'features' when d_sym < N, 'dense' otherwise.
-        The two solvers give the same classifier; prediction is unchanged.
+        The two solvers give the same classifier.
     dtype : torch.dtype, default=torch.float64
         Computation precision for the encoding routine.
     device : str or torch.device, default='cpu'
@@ -116,21 +122,15 @@ class KPGM(BaseEstimator, ClassifierMixin):
         """Compute PGM elements from the training data (Sec. 5)."""
         # Save raw labels & classes
         self.classes_, y_int = np.unique(y, return_inverse=True)
-        self.y_train = y_int
 
         # Encoding training data
-        
         X_prime = self.X_prime_func(X, X.shape[0])
-        
-
-        self.X_prime_train = X_prime 
-
 
         # Priors: sample i of class j enters sigma with weight
         # w_i = p_j / #k_j, i.e. sigma = Y^T W Y with Y the feature matrix
         # (G^c = Y Y^T). The dual of sigma is K = W^{1/2} G^c W^{1/2}, with the
         # same nonzero spectrum; the kernel vector of a test sample is W^{1/2} w.
-        self.sample_weight_ = self._sample_weights(y_int)
+        sample_weight = self._sample_weights(y_int)
 
         n_train, d_enc = X_prime.shape
         dsym = comb(d_enc + self.n_copies - 1, self.n_copies)
@@ -142,6 +142,14 @@ class KPGM(BaseEstimator, ClassifierMixin):
         self.solver_ = solver
 
         if solver == "dense":
+            # The kernel vector of a test sample needs the training states,
+            # their labels and their weights.
+            self.X_prime_train = X_prime
+            self.y_train = y_int
+            self.sample_weight_ = sample_weight
+            self.V_ = None
+            self.M_ = None
+
             # Gram Matrix (Eq. 43)
             G = X_prime @ X_prime.T
 
@@ -158,24 +166,38 @@ class KPGM(BaseEstimator, ClassifierMixin):
             G = (G + G.T) / 2  # need to enforce symmetry
 
             self.lam, self.E = torch.linalg.eigh(G)
+
+            positive_mask = self.lam > self.tol
+            self.E = self.E[:, positive_mask]
+            self.lam_inv_sqrt = self.lam[positive_mask].pow(-0.5)
         else:
-            # K = (W^{1/2} Y)(W^{1/2} Y)^T: the left singular vectors of the
-            # weighted feature matrix Yw = W^{1/2} Y are the eigenvectors of K,
-            # its squared singular values the nonzero eigenvalues. K itself is
-            # never formed.
+            # K = (W^{1/2} Y)(W^{1/2} Y)^T: the squared singular values of the
+            # weighted feature matrix Yw = W^{1/2} Y are the nonzero eigenvalues
+            # of K. K itself is never formed.
             Y = self._symmetric_features(X_prime).cpu().double()
-            Yw = self.sample_weight_.sqrt()[:, None] * Y
+            Yw = sample_weight.sqrt()[:, None] * Y
             del Y
-            U, S, _ = torch.linalg.svd(Yw, full_matrices=False)
-            self.lam, self.E = S**2, U
+            U, S, Vh = torch.linalg.svd(Yw, full_matrices=False)
             del Yw
+            self.lam = S**2
 
-        #print("Regularizing...")
-        positive_mask = self.lam > self.tol
-        self.E = self.E[:, positive_mask]
-        self.lam_inv_sqrt = self.lam[positive_mask].pow(-0.5)
+            positive_mask = self.lam > self.tol
+            self.lam_inv_sqrt = self.lam[positive_mask].pow(-0.5)
+            U = U[:, positive_mask]
 
-        #print("Fitting completed.")
+            # E_j = V_r M_j V_r^T, M_j = U_{r,j}^T U_{r,j}: only V_r and the M_j
+            # are kept, so the stored model does not depend on N.
+            self.V_ = Vh[positive_mask].T.contiguous()
+            y_t = torch.as_tensor(y_int)
+            self.M_ = torch.stack(
+                [U[y_t == j].T @ U[y_t == j] for j in range(len(self.classes_))]
+            )
+            del U, Vh
+
+            self.X_prime_train = None
+            self.y_train = None
+            self.sample_weight_ = None
+            self.E = None
 
         return self
 
@@ -183,8 +205,16 @@ class KPGM(BaseEstimator, ClassifierMixin):
 
     def _scores(self, X_prime: np.ndarray) -> np.ndarray:
         """Compute raw PGM scores f_k(z) for each sample z (Eq. 54)."""
-        if self.X_prime_train is None:
+        solver = getattr(self, "solver_", None)
+        if solver is None:
             raise ValueError("Model is not fitted.")
+
+        if solver == "features":
+            # p = V_r^T y(z), score of class j = p^T M_j p.
+            Y = self._symmetric_features(X_prime).cpu().double()
+            P = Y @ self.V_
+            scores = torch.einsum("nr,jrs,ns->nj", P, self.M_, P)
+            return scores.numpy()  # shape (n_samples, n_classes)
 
         # W vectors (Eq. 52)
         w_vec = self.X_prime_train @ X_prime.T  # shape (n_train, n_test)
