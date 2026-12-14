@@ -71,12 +71,16 @@ def plot_B(rows, info, outdir=None, suffix=""):
         _, yr = series("rcpgm", attr)
         return empirical_crossover(xs, yk, yr)[0]
 
-    # The stored model of the k-PGM is the O(N (d + r_{G^c})) term that governs its
-    # PREDICTION cost, so the middle panel is compared with the prediction
-    # threshold, not with the training-memory one.
+    # The stored model is compared with its own threshold (a count of scalars),
+    # not with the training-memory one. Runs up to v1.1.0 record a single
+    # prediction threshold, used there for the stored model as well.
     panels = [
         ("fit_mean", "training time [s]", info["tr_time_thr"]),
-        ("model_bytes", "stored model memory [bytes]", info["pred_thr"]),
+        (
+            "model_bytes",
+            "stored model memory [bytes]",
+            info.get("model_thr", info["pred_thr"]),
+        ),
         ("pred_mean", "prediction time [s]", info["pred_thr"]),
     ]
 
@@ -153,7 +157,7 @@ def plot_B_grid(groups, outdir=None):
     )
     columns = (
         ("fit_mean", "training time [s]", "tr_time_thr"),
-        ("model_bytes", "stored model [bytes]", "pred_thr"),
+        ("model_bytes", "stored model [bytes]", "model_thr"),
         ("pred_mean", "prediction time [s]", "pred_thr"),
     )
 
@@ -171,7 +175,8 @@ def plot_B_grid(groups, outdir=None):
                 xs, ys = series(method, attr)
                 if xs:
                     ax.plot(xs, ys, style, color=color, ms=2, lw=0.8)
-            ax.axvline(info[thr_key], color="#1F4E79", ls="--", lw=0.7)
+            thr = info[thr_key] if thr_key in info else info["pred_thr"]
+            ax.axvline(thr, color="#1F4E79", ls="--", lw=0.7)
             xs, yk = series("kpgm", attr)
             _, yr = series("rcpgm", attr)
             emp = empirical_crossover(xs, yk, yr)[0] if xs else None

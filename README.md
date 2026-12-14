@@ -96,7 +96,7 @@ pgm-repo/
 ├── src/pgm_complexity/       the package, installed as the `pgm` command
 │   ├── cli.py                pins the BLAS threads, then dispatches
 │   ├── config.py             the constants of the measurement protocol
-│   ├── thresholds.py         the three advantage conditions
+│   ├── thresholds.py         cost proxies and advantage conditions
 │   ├── selection.py          the copy number chosen by cross-validation
 │   ├── crossovers.py         empirical crossovers of Component B against the thresholds
 │   ├── data/                 specifications, rebuild, verification
@@ -153,19 +153,24 @@ also accepts `'balanced'` and a dict of priors.
 ## The advantage conditions
 
 For a dataset with `N` training samples, `l` classes, encoded dimension `d` and
-retained rank `r_{G^c}` of the `c`-th power Gram matrix, the Rc-PGM is
-preferable to the k-PGM when
+retained rank `r_{G^c}` of the `c`-th power Gram matrix, the costs of each
+realization are written as sums of the leading terms of their steps, with unit
+constants (`thresholds.cost_proxies`). The Rc-PGM is cheaper than the dense
+k-PGM when `N` exceeds the threshold
 
-| resource | condition |
+| resource | threshold `N*` (`thresholds.thresholds`) |
 |---|---|
-| training time | `N > l^(1/3) · d_sym` |
-| training memory | `N > d_sym²` |
-| prediction time **and** memory | `N > l · d_sym² / (d + r_{G^c})` |
+| training time | `a* · d_sym`, `a*` the positive root of `a³ + δa² − (1 + δ)a − l`, `δ = d / d_sym`; of order `l^(1/3) · d_sym` |
+| training memory | positive root of `N² − d_sym² N − l d_sym²`, that is `d_sym² + l` to leading order (all densities at once); per-class peak of the implementation in `tr_mem_thr_class` |
+| prediction time | `(d · d_sym + l · d_sym²) / (d + r_{G^c})` |
+| stored model | `l · d_sym² / (d + r_{G^c})` |
 
-The full prediction cost of the k-PGM is `O(N(d + r_{G^c}))` in both time and
-memory, so a single threshold governs the two prediction metrics. These are the
-inequalities evaluated in Table 7, and the ones `pgm select` recomputes for
-every dataset at every copy number.
+Each condition holds beyond a single threshold. Its value is exact for the
+unit-constant costs and is an estimate for an actual implementation, whose
+constants move it but not its order of growth; the measured crossovers of
+Component B are set against it. Table 7 reports the training-time,
+training-memory and prediction-time conditions, which `pgm select` recomputes
+for every dataset at every copy number.
 
 ## Table 7: how the copy number is chosen
 

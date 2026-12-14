@@ -20,7 +20,7 @@ METRICS = (
     ("fit_mean", "training time", "tr_time_thr"),
     ("fit_rss_peak", "training memory (peak RSS)", "tr_mem_thr"),
     ("pred_mean", "prediction time", "pred_thr"),
-    ("model_bytes", "stored model", "pred_thr"),
+    ("model_bytes", "stored model", "model_thr"),
 )
 
 BELOW = "before the grid (k-PGM costlier at every N)"
@@ -67,7 +67,9 @@ def crossover_table(rows, thresholds_by_c):
             emp, status = empirical_crossover(
                 N, [float(x[field]) for x in k], [float(x[field]) for x in r]
             )
-            theo = float(thr[key])
+            # Runs up to v1.1.0 record a single prediction threshold, used
+            # there for the stored model as well.
+            theo = float(thr[key] if key in thr else thr["pred_thr"])
             record = {
                 "c": c,
                 "dsym": thr["dsym"],

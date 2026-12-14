@@ -32,7 +32,8 @@ TABLE7 = [
 
 @pytest.mark.parametrize("row", TABLE7, ids=lambda r: r[0])
 def test_table7_row_reproduces(harness, row):
-    """Every flag printed in Table 7 follows from the tabulated quantities."""
+    """Every flag printed in Table 7 follows from the tabulated quantities,
+    also with the summed proxies: no published flag changes."""
     _, n, d, c, l, d_sym, r_gc, win_time, win_mem, win_pred = row
     thr = harness.thresholds(N=n, d_raw=d - 1, c=c, l=l, r_g=r_gc)
 
@@ -59,14 +60,21 @@ def test_dsym_is_the_symmetric_subspace_dimension(harness):
 
 
 def test_threshold_formulas(harness):
-    """The three thresholds are the expressions of Eqs. (26), (27) and (28)."""
+    """The thresholds are the roots of the summed proxies (Rc-PGM against the
+    dense k-PGM): a cubic for training time, quadratics for training memory,
+    linear for prediction time and stored model."""
     n, d_raw, c, l, r = 1000, 4, 3, 5, 17
     thr = harness.thresholds(N=n, d_raw=d_raw, c=c, l=l, r_g=r)
-    d_sym = math.comb(d_raw + c, c)
+    d_sym, d = math.comb(d_raw + c, c), d_raw + 1
 
-    assert thr["tr_time_thr"] == pytest.approx(l ** (1 / 3) * d_sym)
-    assert thr["tr_mem_thr"] == d_sym**2
-    assert thr["pred_thr"] == pytest.approx(l * d_sym**2 / (d_raw + 1 + r))
+    a = thr["tr_time_thr"] / d_sym
+    delta = d / d_sym
+    assert a**3 + delta * a**2 - (1 + delta) * a - l == pytest.approx(0, abs=1e-9)
+    assert thr["tr_mem_thr"] ** 2 == pytest.approx(
+        d_sym**2 * thr["tr_mem_thr"] + l * d_sym**2
+    )
+    assert thr["pred_thr"] == pytest.approx((d * d_sym + l * d_sym**2) / (d + r))
+    assert thr["model_thr"] == pytest.approx(l * d_sym**2 / (d + r))
 
 
 def test_retained_rank_defaults_to_its_upper_bound(harness):
