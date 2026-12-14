@@ -27,21 +27,29 @@ BELOW = "before the grid (k-PGM costlier at every N)"
 ABOVE = "beyond the grid (k-PGM cheaper at the largest N)"
 CROSSED = "crossed"
 
+# The same statuses for the k-PGM with explicit features against the Rc-PGM.
+FEATURES_BELOW = "before the grid (k-PGM with explicit features costlier at every N)"
+FEATURES_ABOVE = (
+    "beyond the grid (k-PGM with explicit features cheaper at the largest N)"
+)
 
-def empirical_crossover(N, cost_k, cost_r):
+
+def empirical_crossover(N, cost_k, cost_r, below=BELOW, above=ABOVE):
     """(N*, status) for two cost series sampled at the sizes ``N``.
 
     Costs are floored at 1e-12 before taking logarithms, so that a zero
     reading (a peak RSS below the sampling resolution) does not break the
-    interpolation.
+    interpolation. ``below`` and ``above`` are the statuses returned when the
+    first series is the more expensive at every N, or the cheaper at the
+    largest N.
     """
     pts = sorted(zip(N, cost_k, cost_r, strict=True))
     xs = [math.log(p[0]) for p in pts]
     diff = [math.log(max(k, 1e-12)) - math.log(max(r, 1e-12)) for _, k, r in pts]
     if diff[-1] < 0:
-        return None, ABOVE
+        return None, above
     if all(v >= 0 for v in diff):
-        return None, BELOW
+        return None, below
     i = max(j for j in range(len(diff)) if diff[j] < 0)
     t = -diff[i] / (diff[i + 1] - diff[i])
     return math.exp(xs[i] + t * (xs[i + 1] - xs[i])), CROSSED
@@ -84,6 +92,53 @@ def crossover_table(rows, thresholds_by_c):
                 record["theoretical_class"] = float(thr["tr_mem_thr_class"])
             out.append(record)
     return out
+
+
+def features_crossover_table(rows):
+    """Crossovers of the k-PGM with explicit features and the Rc-PGM.
+
+    One record per copy number and measured quantity: the training-set size at
+    which the k-PGM with explicit features becomes more expensive than the
+    Rc-PGM and stays so up to the end of the sweep. The two realizations work
+    on the same d_sym-dimensional features and their costs are of the same
+    order; whether such a size exists depends on the constants of the two
+    numerical routes, so there is no theoretical threshold to set it against.
+    """
+    from pgm_complexity.thresholds import dsym_of
+
+    out = []
+    for c in sorted({int(float(r["c"])) for r in rows}):
+        cells = [r for r in rows if int(float(r["c"])) == c]
+        f = sorted((r for r in cells if r["method"] == "kpgm_features"), key=_n)
+        r = sorted((r for r in cells if r["method"] == "rcpgm"), key=_n)
+        if not f or not r:
+            continue
+        N = [_n(x) for x in f]
+        dsym = dsym_of(int(float(f[0]["d"])), c)
+        for field, label, _key in METRICS:
+            emp, status = empirical_crossover(
+                N,
+                [float(x[field]) for x in f],
+                [float(x[field]) for x in r],
+                below=FEATURES_BELOW,
+                above=FEATURES_ABOVE,
+            )
+            out.append(
+                {"c": c, "dsym": dsym, "quantity": label, "empirical": emp,
+                 "status": status}
+            )  # fmt: skip
+    return out
+
+
+def format_features_table(records) -> str:
+    lines = [f"{'c':>2} {'d_sym':>5}  {'quantity':<27}{'empirical':>12}  note"]
+    for rec in records:
+        emp = f"{rec['empirical']:.0f}" if rec["empirical"] is not None else "-"
+        note = "" if rec["status"] == CROSSED else rec["status"]
+        lines.append(
+            f"{rec['c']:>2} {rec['dsym']:>5}  {rec['quantity']:<27}{emp:>12}  {note}"
+        )
+    return "\n".join(lines)
 
 
 def format_table(records) -> str:

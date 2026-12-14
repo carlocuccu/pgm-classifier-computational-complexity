@@ -65,18 +65,20 @@ def component_a_table(a, a_meta) -> str:
     for name in ORDER:
         if ("kpgm", name) not in a:
             continue
-        k, r = a[("kpgm", name)], a[("rcpgm", name)]
+        # Dense k-PGM, k-PGM with explicit features (runs from v1.2.0), Rc-PGM.
+        group = [
+            a[(m, name)] for m in ("kpgm", "kpgm_features", "rcpgm") if (m, name) in a
+        ]
         cells = []
         for field, formatter in (
             ("fit_mean", fmt_time),
             ("pred_mean", fmt_time),
             ("model_bytes", fmt_bytes),
         ):
-            kv, rv = float(k[field]), float(r[field])
-            cells.append(bold(formatter(kv), kv < rv))
-            cells.append(bold(formatter(rv), rv < kv))
+            values = [float(x[field]) for x in group]
+            cells.extend(bold(formatter(v), v == min(values)) for v in values)
         lines.append(
-            f"    {name.replace('_', ' ')} & {k['N']} & {dsym[name]} & "
+            f"    {name.replace('_', ' ')} & {group[0]['N']} & {dsym[name]} & "
             + " & ".join(cells)
             + r" \\"
         )
@@ -94,7 +96,7 @@ def component_a_report(a, a_meta) -> None:
             worst = max(worst, float(row[std]) / float(row[mean]))
     print(f"\nCaption: largest std/mean over all cells = {100 * worst:.1f}%")
 
-    print("\nRatios Rc-PGM / k-PGM (>1 means the Rc-PGM is the more expensive):")
+    print("\nRatios Rc-PGM / dense k-PGM (>1: the Rc-PGM is the more expensive):")
     print(
         f"  {'dataset':<16}{'training':>12}{'prediction':>12}{'model mem':>12}"
         f"{'orders (train)':>16}"
@@ -112,9 +114,30 @@ def component_a_report(a, a_meta) -> None:
             + f"{np.log10(ratios[0]):>+16.2f}"
         )
 
-    print("\nEquivalence check (argmax agreement k-PGM vs Rc-PGM):")
+    if any(("kpgm_features", name) in a for name in ORDER):
+        print(
+            "\nRatios Rc-PGM / k-PGM with explicit features "
+            "(>1: the Rc-PGM is the more expensive):"
+        )
+        print(f"  {'dataset':<16}{'training':>12}{'prediction':>12}{'model mem':>12}")
+        for name in ORDER:
+            if ("kpgm_features", name) not in a:
+                continue
+            f, r = a[("kpgm_features", name)], a[("rcpgm", name)]
+            ratios = [
+                float(r[x]) / float(f[x])
+                for x in ("fit_mean", "pred_mean", "model_bytes")
+            ]
+            print(f"  {name:<16}" + "".join(f"{x:>12.4g}" for x in ratios))
+
+    print("\nEquivalence check (argmax agreement with the Rc-PGM):")
     for m in a_meta["meta"]:
-        print(f"  {m['dataset']:<16}{m['argmax_agreement']:.6f}")
+        extra = (
+            f"   explicit features {m['argmax_agreement_features']:.6f}"
+            if "argmax_agreement_features" in m
+            else ""
+        )
+        print(f"  {m['dataset']:<16}dense {m['argmax_agreement']:.6f}{extra}")
 
     env = a_meta["env"]
     print(
@@ -149,7 +172,12 @@ def _cells(b, c, method=None):
 
 
 def component_b_report(b, b_meta) -> None:
-    from pgm_complexity.crossovers import crossover_table, format_table
+    from pgm_complexity.crossovers import (
+        crossover_table,
+        features_crossover_table,
+        format_features_table,
+        format_table,
+    )
 
     print()
     print("=" * 78)
@@ -188,6 +216,11 @@ def component_b_report(b, b_meta) -> None:
     print("\nCrossovers of the dense k-PGM and the Rc-PGM (N at which the k-PGM")
     print("becomes, and stays, the more expensive), against the thresholds:")
     print(format_table(crossover_table(b, infos)))
+
+    print("\nCrossovers of the k-PGM with explicit features and the Rc-PGM (N at")
+    print("which the former becomes, and stays, the more expensive; no threshold:")
+    print("the two differ by constants the cost model does not determine):")
+    print(format_features_table(features_crossover_table(b)))
 
     print("\nTraining time at the largest N of the sweep, relative to the Rc-PGM:")
     for c in sorted(infos):

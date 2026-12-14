@@ -20,7 +20,12 @@ from pgm_complexity.bench.io import (
 )
 from pgm_complexity.bench.measure import measure
 from pgm_complexity.config import DEFAULT_SWEEP, SKIN_COPIES, SKIN_TEST
-from pgm_complexity.crossovers import crossover_table, format_table
+from pgm_complexity.crossovers import (
+    crossover_table,
+    features_crossover_table,
+    format_features_table,
+    format_table,
+)
 from pgm_complexity.figures import plot_B
 from pgm_complexity.thresholds import dsym_of, rcpgm_fit_peak_bytes, thresholds
 
@@ -91,7 +96,8 @@ def component_A(args):
             f"l={len(np.unique(y))}, dsym={ds} ==="
         )
         preds = {}
-        for method in ["kpgm", "rcpgm"] + (["cpgm"] if args.include_cpgm else []):
+        methods = ["kpgm", "kpgm_features", "rcpgm"]
+        for method in methods + (["cpgm"] if args.include_cpgm else []):
             if method == "cpgm" and (X.shape[1] + 1) ** c > args.cpgm_dim_limit:
                 print(f"  [skip] c-PGM: d_enc^c = {(X.shape[1] + 1) ** c} too large")
                 continue
@@ -100,7 +106,7 @@ def component_A(args):
             )
             preds[method] = holder["yhat"]
             print(
-                f"  {method:6s} fit {cell.fit_mean * 1e3:9.2f} ± {cell.fit_std * 1e3:7.2f} ms | "
+                f"  {method:13s} fit {cell.fit_mean * 1e3:9.2f} ± {cell.fit_std * 1e3:7.2f} ms | "
                 f"pred {cell.pred_mean * 1e3:8.2f} ± {cell.pred_std * 1e3:6.2f} ms | "
                 f"peak ΔRSS fit {cell.fit_rss_peak / 1e6:8.1f} MB | "
                 f"model {cell.model_bytes / 1e6:8.1f} MB | acc {cell.accuracy:.3f}"
@@ -132,10 +138,19 @@ def component_A(args):
             print(
                 f"  equivalence k-PGM vs Rc-PGM: argmax agreement {agree:.4f}  [{status}]"
             )
+            entry = {"dataset": name, "argmax_agreement": agree}
+            if "kpgm_features" in preds:
+                # The k-PGM with explicit features is the same classifier too.
+                entry["argmax_agreement_features"] = float(
+                    np.mean(preds["kpgm_features"] == preds["rcpgm"])
+                )
+                print(
+                    "  equivalence k-PGM with explicit features vs Rc-PGM: "
+                    f"argmax agreement {entry['argmax_agreement_features']:.4f}"
+                )
             meta.append(
                 {
-                    "dataset": name,
-                    "argmax_agreement": agree,
+                    **entry,
                     "rc_prep_basis_s": tb,
                     "rc_prep_map_s": tm,
                     **info,
@@ -257,8 +272,17 @@ def component_B(args):
         )
     )
     print(f"\n[B] results -> {outdir / 'componentB.csv'}")
+    features_table = features_crossover_table([asdict(cell) for cell in rows])
+    with open(outdir / "componentB_crossovers_features.csv", "w", newline="") as fh:
+        w = csv.DictWriter(
+            fh, fieldnames=["c", "dsym", "quantity", "empirical", "status"]
+        )
+        w.writeheader()
+        w.writerows(features_table)
     print("\n[B] crossovers of the dense k-PGM and the Rc-PGM:")
     print(format_table(table))
+    print("\n[B] crossovers of the k-PGM with explicit features and the Rc-PGM:")
+    print(format_features_table(features_table))
     try:
         for c in copies:
             plot_B([r for r in rows if r.c == c], infos[c], outdir, suffix=f"_c{c}")

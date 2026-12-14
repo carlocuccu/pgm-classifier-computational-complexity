@@ -19,8 +19,10 @@ from pgm_complexity.crossovers import (
     ABOVE,
     BELOW,
     CROSSED,
+    FEATURES_ABOVE,
     crossover_table,
     empirical_crossover,
+    features_crossover_table,
 )
 
 N = [100, 200, 400, 800]
@@ -93,6 +95,30 @@ def test_table_has_one_record_per_copy_number_and_quantity():
     assert model_c3["empirical"] == pytest.approx(300, rel=1e-9)
 
 
+def test_features_table_compares_the_two_explicit_realizations():
+    """One record per copy number and quantity, without a theoretical
+    threshold: where the k-PGM with explicit features becomes the more
+    expensive of the two, if it does within the sweep."""
+    rows = []
+    other = ("fit_rss_peak", "pred_mean", "model_bytes")
+    for c in (2, 3):
+        for n in N:
+            rows.append(_row("rcpgm", n, c, d=3, fit_mean=float(n),
+                             **dict.fromkeys(other, 1.0)))  # fmt: skip
+            # c = 2: n^2 / 300 against n, equal at N = 300; c = 3: always cheaper.
+            fit = n * n / 300 if c == 2 else 0.5 * n
+            rows.append(_row("kpgm_features", n, c, d=3, fit_mean=fit,
+                             **dict.fromkeys(other, 0.5)))  # fmt: skip
+    table = features_crossover_table(rows)
+    assert len(table) == 2 * 4
+    assert all("theoretical" not in t for t in table)
+    t2 = next(t for t in table if t["c"] == 2 and t["quantity"] == "training time")
+    t3 = next(t for t in table if t["c"] == 3 and t["quantity"] == "training time")
+    assert t2["status"] == CROSSED and t2["empirical"] == pytest.approx(300, rel=1e-9)
+    assert t3["status"] == FEATURES_ABOVE and t3["empirical"] is None
+    assert {t["dsym"] for t in table if t["c"] == 2} == {10}
+
+
 # ---------------------------------------------------------------------------
 # The two components on a small synthetic problem
 # ---------------------------------------------------------------------------
@@ -134,6 +160,9 @@ def test_component_b_sweeps_every_copy_number_with_three_classifiers(
     }
     assert meta["copies"] == [2, 3] and set(meta["thresholds"]) == {"2", "3"}
     assert len(table) == 2 * 4
+    with open(tmp_path / "componentB_crossovers_features.csv") as fh:
+        features = list(csv.DictReader(fh))
+    assert len(features) == 2 * 4
     # The three classifiers are the same classifier.
     for c in ("2", "3"):
         for n in {r["N"] for r in rows}:
@@ -167,7 +196,10 @@ def test_component_a_reads_the_copy_numbers_of_pgm_select(synthetic, tmp_path):
     with open(tmp_path / "out" / "componentA.csv") as fh:
         rows = list(csv.DictReader(fh))
     assert {(r["dataset"], r["c"]) for r in rows} == {("iris", "2"), ("haberman", "1")}
-    assert {r["method"] for r in rows} == {"kpgm", "rcpgm"}
+    assert {r["method"] for r in rows} == {"kpgm", "kpgm_features", "rcpgm"}
+    meta = json.loads((tmp_path / "out" / "componentA_meta.json").read_text())
+    for m in meta["meta"]:
+        assert m["argmax_agreement"] == m["argmax_agreement_features"] == 1.0
 
 
 def test_component_a_needs_a_selection(tmp_path):
