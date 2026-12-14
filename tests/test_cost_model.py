@@ -114,6 +114,25 @@ def test_feature_dual_beats_the_dense_dual_in_training_exactly_past_d_sym(d_raw,
         assert (p["kpgm_features"]["train_mem"] < p["kpgm"]["train_mem"]) is (n > ds)
 
 
+@pytest.mark.parametrize("d_raw,c,l", GRID)
+def test_feature_thresholds_against_the_dense_dual_match_the_proxies(d_raw, c, l):
+    """The feat_* thresholds of ``thresholds`` are where the proxies of the
+    k-PGM with explicit features fall below those of the dense k-PGM, at the
+    rank r recorded with them."""
+    ds, d = dsym_of(d_raw, c), d_raw + 1
+    for r in sorted({1, max(1, ds // 2), ds}):
+        thr = thresholds(4 * ds, d_raw, c, l, r_g=r)
+        assert thr["feat_tr_thr"] == ds
+        for key, metric in (
+            ("feat_pred_thr", "pred_time"),
+            ("feat_model_thr", "pred_mem"),
+        ):
+            for n in range(1, int(3 * thr[key]) + 3):
+                p = cost_proxies(n, d, ds, l, r=r)
+                cheaper = p["kpgm_features"][metric] < p["kpgm"][metric]
+                assert cheaper is (n > thr[key]), (key, n)
+
+
 def test_threshold_values():
     """The values recorded by the benchmarks and the tables."""
     thr = thresholds(500, 3, 5, 2)
@@ -125,3 +144,7 @@ def test_threshold_values():
     assert thr["tr_time_thr"] == pytest.approx(_cubic_threshold(d / ds, 2) * ds)
     assert thr["pred_thr"] == pytest.approx((d * ds + 2 * ds**2) / (d + ds))
     assert thr["model_thr"] == pytest.approx(2 * ds**2 / (d + ds))
+    # The k-PGM with explicit features against the dense k-PGM, at r = d_sym.
+    assert thr["feat_tr_thr"] == ds
+    assert thr["feat_pred_thr"] == pytest.approx(ds + 2 * ds**2 / (d + ds))
+    assert thr["feat_model_thr"] == pytest.approx(3 * ds**2 / (d + ds))

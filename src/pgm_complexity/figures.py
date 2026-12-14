@@ -1,6 +1,6 @@
 """Figure 4: the crossover sweep, and its redrawing from a deposited run.
 
-One figure per copy number of the sweep. The crossover marked on it is the one
+One figure per dataset and copy number of the sweep. The crossover marked on it is the one
 of `crossovers.py`, between the dense k-PGM and the Rc-PGM; the k-PGM from
 explicit features is drawn alongside.
 """
@@ -49,7 +49,7 @@ def _log_ticks(axis, lo, hi):
     axis.set_minor_formatter(NullFormatter())
 
 
-def plot_B(rows, info, outdir=None, suffix=""):
+def plot_B(rows, info, outdir=None, suffix="", dataset=None):
     import matplotlib
 
     matplotlib.use("Agg")
@@ -121,7 +121,8 @@ def plot_B(rows, info, outdir=None, suffix=""):
         ax.grid(which="minor", alpha=0.15, lw=0.5)
     c_values = sorted({r.c for r in rows})
     if c_values:
-        fig.suptitle(f"c = {c_values[0]}, $d_{{sym}}$ = {info['dsym']}", fontsize=10)
+        title = f"c = {c_values[0]}, $d_{{sym}}$ = {info['dsym']}"
+        fig.suptitle(f"{dataset}: {title}" if dataset else title, fontsize=10)
     fig.tight_layout()
     outdir = OUT_DIR if outdir is None else outdir
     for ext in ("png", "pdf"):
@@ -263,7 +264,10 @@ def replot_B(outdir=None, combined=False):
                     values[key] = float(raw)
             rows.append(Cell(**values))
 
-    thresholds = json.loads(meta_path.read_text())["thresholds"]
+    meta = json.loads(meta_path.read_text())
+    thresholds = meta["thresholds"]
+    # Runs up to v1.1.0 swept a single dataset and do not name it.
+    dataset = meta.get("dataset")
     if combined:
         if "dsym" in thresholds:
             raise SystemExit("--combined needs a run over several copy numbers.")
@@ -273,11 +277,17 @@ def replot_B(outdir=None, combined=False):
         ]
         plot_B_grid(groups, outdir)
     elif "dsym" in thresholds:  # a single copy number
-        plot_B(rows, thresholds, outdir)
+        plot_B(rows, thresholds, outdir, dataset=dataset)
     else:
         for key, info in thresholds.items():
             c = int(key)
-            plot_B([r for r in rows if r.c == c], info, outdir, suffix=f"_c{c}")
+            plot_B(
+                [r for r in rows if r.c == c],
+                info,
+                outdir,
+                suffix=f"_c{c}",
+                dataset=dataset,
+            )
     print(
         f"[replot] redrawn from {csv_path} ({len(rows)} rows); "
         f"the measurements were not touched."

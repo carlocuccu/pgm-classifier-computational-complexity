@@ -32,7 +32,7 @@ git clone https://github.com/carlocuccu/pgm-classifier-computational-complexity
 cd pgm-classifier-computational-complexity
 
 make setup      # the environment, from uv.lock
-make data       # download and rebuild the twelve datasets
+make data       # download and rebuild the fifteen datasets
 make test       # the test suite
 make selftest   # exercise the whole measurement pipeline
 ```
@@ -54,7 +54,7 @@ requirements.txt`, then run the scripts directly.
 The data is not carried in the repository: `datasets/` is empty until
 `pgm data fetch` fills it. Everything it needs is in the repository -- the
 source, the licence, the transformation, the row order, the column formatting
-and the digest of every file -- and the twelve files it writes are
+and the digest of every file -- and the fifteen files it writes are
 byte-identical to the ones used in the paper. Files already present and already
 correct are left alone; `--check` re-verifies them without touching the
 network, and `--help` prints the full provenance of every dataset.
@@ -68,7 +68,7 @@ checks and the harness self-test run without it.
 |---|---|---|
 | **Table 7** and the copy-number sweep of the appendix (copy number chosen by cross-validation, Rc-PGM advantage conditions at every `c`) | `pgm select`<br>`pgm paper tables > results_selection/tables.tex` | `results_selection/selection.csv`, `selection_sweep.csv`, `selection_meta.json`; the LaTeX rows of Table 7 and of the appendix tables |
 | **Section "Some empirical evidence"**, per-dataset timings of the dense k-PGM, the k-PGM from explicit features and the Rc-PGM, at the copy numbers chosen by `pgm select` | `pgm select`<br>`pgm bench a --reps 5 --mem-limit-gb 500` | `results_benchmark/componentA.csv`, `componentA_meta.json` |
-| **Section "Some empirical evidence"**, crossover sweep on Skin Segmentation at `c = 2 … 7`, for the dense k-PGM, the k-PGM from explicit features and the Rc-PGM | `pgm data fetch --only-skin`<br>`pgm bench b --reps 3` | `results_benchmark/componentB.csv`, `componentB_meta.json`, `componentB_crossovers.csv` (empirical crossover of the dense k-PGM and the Rc-PGM, threshold and their ratio, per `c` and quantity), `componentB_crossovers_features.csv` (empirical crossover of the k-PGM from explicit features and the Rc-PGM, which has no threshold), `componentB_crossover_c{c}.png`; `pgm bench replot --combined` adds `componentB_crossover_all.pdf`, every `c` on one page |
+| **Section "Some empirical evidence"**, crossover sweep over `N` on Skin Segmentation, MAGIC Gamma Telescope, Pendigits and Letter Recognition, at the copy numbers of `config.SWEEPS`, for the dense k-PGM, the k-PGM from explicit features and the Rc-PGM | `pgm bench plan`<br>`pgm bench b --reps 3` | `results_benchmark/componentB/<dataset>/`: `componentB.csv`, `componentB_meta.json`, `componentB_crossover_c{c}.png` and one table per pair of realizations, with the empirical crossover per `c` and quantity: `componentB_crossovers.csv` (dense k-PGM and Rc-PGM) and `componentB_crossovers_dense_features.csv` (dense k-PGM and k-PGM from explicit features), each with the threshold and the ratio, and `componentB_crossovers_features.csv` (k-PGM from explicit features and Rc-PGM, which has no threshold). `results_benchmark/componentB/componentB_summary.csv` gathers the three tables of every dataset. `pgm bench replot --combined` adds `componentB_crossover_all.pdf`, every `c` on one page, for each dataset |
 | **Figures 1–3** | `uv run python figures/make_figures.py` | `figures/pgm_vs_kpgm.pdf`, `reduced.pdf`, `pgm_vs_kpgm_vs_rcpgm.pdf` (see `figures/README.md` for the plotted expressions) |
 | **Tables 7 and 8, Figure 4, the appendices** | the runs as reported | already in `results_benchmark/`, `results_selection/` and `results_diagnostics/`; `pgm paper numbers` and `pgm paper tables` re-derive every figure and table row quoted in the text |
 | POVM residuals of the truncated measurement (completeness, positivity, retained rank) | `pgm diag povm --mem-limit-gb 500` | `results_diagnostics/povm.csv`, `povm_meta.json` |
@@ -85,6 +85,19 @@ leaving the deposited run untouched; `pgm paper numbers --results DIR` and
 number, `componentB_crossover_all.{png,pdf}`, and leaves the per-`c` figures
 as they are.
 
+The sweep of Component B is the same for every dataset. Its grid is
+`config.BASE_SWEEP` cut at the largest `N` the dataset allows (the samples left
+after a test set of 2000, at most 16000; Skin Segmentation keeps the grid of the
+earlier runs, up to 8000), and its copy numbers are those of `config.SWEEPS`,
+chosen so that the training-time threshold falls inside the grid.
+`pgm bench plan` prints, without measuring anything, the grid of each dataset,
+where every threshold falls with respect to it and the estimated memory at its
+largest `N`. `--sweep-datasets`, `--copies`, `--nmax` and `--sweep` restrict or
+override them; adding a dataset takes an entry in `config.SWEEPS` and the
+declaration of its file in `data/specs.py`. Runs up to v1.1.0 swept Skin
+Segmentation alone and wrote its files at the top of `results_benchmark/`;
+`pgm paper numbers` and `pgm bench replot` read both layouts.
+
 ## Layout
 
 ```
@@ -99,6 +112,7 @@ pgm-repo/
 │   ├── thresholds.py         cost proxies and advantage conditions
 │   ├── selection.py          the copy number chosen by cross-validation
 │   ├── crossovers.py         empirical crossovers of Component B against the thresholds
+│   ├── sweep.py              the grid of the Component B sweep, for any dataset, and its plan
 │   ├── data/                 specifications, rebuild, verification
 │   ├── bench/                splits, measurement, Components A and B, self-test
 │   ├── figures.py            Figure 4 and its redrawing
@@ -272,7 +286,7 @@ only comparable across runs that share it:
 ## Datasets
 
 No dataset is carried in this repository. `pgm data fetch`
-downloads each of the twelve from PMLB, OpenML or UCI, re-applies the
+downloads each of the fifteen from PMLB, OpenML or UCI, re-applies the
 documented transformation, restores the row order and the column formatting of
 the files used in the experiments, verifies the result against the recorded
 MD5/SHA-256 digests and writes it into `datasets/`. What it writes is
@@ -282,8 +296,9 @@ reproduce exactly; nothing is written if any file fails its check.
 The row order is part of that guarantee, not a cosmetic detail: the stratified
 split is seeded but order-dependent, so the same rows in a different order give
 different accuracies -- 0.900 instead of 0.967 on `iris`. Ten of the eleven CSV
-files keep the order of their public release; `car` is a stable partition of it,
-recorded in the script.
+files of Table 7 keep the order of their public release; `car` is a stable
+partition of it, recorded in the script. The three further datasets of
+Component B keep the order of their UCI release.
 
 `docs/datasets.md` documents, for every file, its public source, its licence,
 its citation and the transformation applied to it; `python

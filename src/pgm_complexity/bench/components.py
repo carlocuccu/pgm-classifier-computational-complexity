@@ -19,14 +19,23 @@ from pgm_complexity.bench.io import (
     write_rows,
 )
 from pgm_complexity.bench.measure import measure
-from pgm_complexity.config import DEFAULT_SWEEP, SKIN_COPIES, SKIN_TEST
+from pgm_complexity.config import SWEEP_TEST, SWEEPS
 from pgm_complexity.crossovers import (
+    PAIR_DENSE_FEATURES,
+    PAIR_DENSE_RC,
+    PAIR_FEATURES_RC,
+    SUMMARY_FIELDS,
     crossover_table,
+    dense_features_crossover_table,
     features_crossover_table,
+    format_dense_features_table,
     format_features_table,
+    format_summary,
     format_table,
+    summary_records,
 )
 from pgm_complexity.figures import plot_B
+from pgm_complexity.sweep import settings
 from pgm_complexity.thresholds import dsym_of, rcpgm_fit_peak_bytes, thresholds
 
 
@@ -180,33 +189,70 @@ def _rank(method, est) -> int:
 
 
 def component_B(args):
-    """The sweep over N on Skin Segmentation, at every copy number of
-    ``args.copies``, for the dense k-PGM, the k-PGM from explicit features and
-    the Rc-PGM; then the empirical crossovers against the thresholds."""
-    outdir = _outdir(args)
+    """The sweep over N, at several copy numbers, on every dataset of
+    ``args.sweep_datasets`` (default: all those of `config.SWEEPS`), for the
+    dense k-PGM, the k-PGM with explicit features and the Rc-PGM; then the
+    empirical crossovers of the three pairs, against the thresholds where the
+    cost model gives one.
+
+    Each dataset is written to ``componentB/<name>/``; the crossovers of every
+    dataset are gathered in ``componentB/componentB_summary.csv``.
+    """
+    root = _outdir(args) / "componentB"
+    names = list(getattr(args, "sweep_datasets", None) or SWEEPS)
+    summary = []
+    for name in names:
+        summary.extend(_sweep(name, args, root / name))
+
+    with open(root / "componentB_summary.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=SUMMARY_FIELDS)
+        w.writeheader()
+        w.writerows(summary)
+    print(f"\n[B] summary -> {root / 'componentB_summary.csv'}")
+    print("\n[B] training-time crossovers (ratio to the threshold in brackets):")
+    print(format_summary(summary))
+
+
+def _write_table(path: Path, fields, records) -> None:
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields)
+        w.writeheader()
+        w.writerows(records)
+
+
+def _sweep(name, args, outdir: Path):
+    """The sweep of one dataset; returns its records for the summary."""
+    outdir.mkdir(parents=True, exist_ok=True)
     factories = get_classifiers()
-    X, y = load_dataset("skin")
+    X, y = load_dataset(name)
     d_raw, l = X.shape[1], len(np.unique(y))
-    copies = list(getattr(args, "copies", None) or SKIN_COPIES)
-    rng_split = stratified_subsample(y, SKIN_TEST, args.seed)
+    test = stratified_subsample(y, SWEEP_TEST, args.seed)
     mask = np.zeros(len(y), bool)
-    mask[rng_split] = True
+    mask[test] = True
     Xte, yte = X[mask], y[mask]
     Xpool, ypool = X[~mask], y[~mask]
 
-    grid = [n for n in (args.sweep or DEFAULT_SWEEP) if n <= args.nmax]
+    conf = settings(
+        name,
+        copies=getattr(args, "copies", None),
+        nmax=getattr(args, "nmax", None),
+        sweep=getattr(args, "sweep", None),
+        pool=len(ypool),
+    )
+    copies, grid = conf["copies"], conf["grid"]
     # The same training sets at every copy number.
     subsets = {n: stratified_subsample(ypool, n, args.seed + n) for n in grid}
     methods = ("kpgm", "kpgm_features", "rcpgm")
+    print(f"\n[B] {name}: d={d_raw}, l={l}, grid {grid}, copies {copies}")
 
     rows, ranks, infos = [], {}, {}
     for c in copies:
-        print(f"\n[B] Skin: d={d_raw}, c={c}, l={l}, dsym={dsym_of(d_raw, c)}")
+        print(f"\n[B] {name}: d={d_raw}, c={c}, l={l}, dsym={dsym_of(d_raw, c)}")
         ranks[c] = {}
         for n in grid:
             idx = subsets[n]
             Xtr, ytr = Xpool[idx], ypool[idx]
-            print(f"--- c = {c}, N = {len(idx)} ---")
+            print(f"--- {name}, c = {c}, N = {len(idx)} ---")
             for method in methods:
                 cell, holder = measure(
                     method,
@@ -216,7 +262,7 @@ def component_B(args):
                     ytr,
                     Xte,
                     yte,
-                    f"skin_N{len(idx)}",
+                    f"{name}_N{len(idx)}",
                     args.reps,
                 )
                 if method == "kpgm":
@@ -239,9 +285,11 @@ def component_B(args):
         )
 
     write_rows(outdir / "componentB.csv", rows)
-    table = crossover_table([asdict(cell) for cell in rows], infos)
-    with open(outdir / "componentB_crossovers.csv", "w", newline="") as fh:
-        fields = [
+    cells = [asdict(cell) for cell in rows]
+    table = crossover_table(cells, infos)
+    _write_table(
+        outdir / "componentB_crossovers.csv",
+        [
             "c",
             "dsym",
             "quantity",
@@ -250,14 +298,28 @@ def component_B(args):
             "empirical",
             "status",
             "ratio",
-        ]
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(table)
+        ],
+        table,
+    )
+    dense_features = dense_features_crossover_table(cells, infos)
+    _write_table(
+        outdir / "componentB_crossovers_dense_features.csv",
+        ["c", "dsym", "quantity", "theoretical", "empirical", "status", "ratio"],
+        dense_features,
+    )
+    features_table = features_crossover_table(cells)
+    _write_table(
+        outdir / "componentB_crossovers_features.csv",
+        ["c", "dsym", "quantity", "empirical", "status"],
+        features_table,
+    )
     (outdir / "componentB_meta.json").write_text(
         json.dumps(
             {
                 "env": env_info(),
+                "dataset": name,
+                "d_raw": d_raw,
+                "l": l,
                 "copies": copies,
                 "methods": list(methods),
                 "thresholds": {str(c): info for c, info in infos.items()},
@@ -266,25 +328,43 @@ def component_B(args):
                     for c, rk in ranks.items()
                 },
                 "grid": grid,
+                "pool": conf["pool"],
                 "test_size": int(mask.sum()),
             },
             indent=2,
         )
     )
-    print(f"\n[B] results -> {outdir / 'componentB.csv'}")
-    features_table = features_crossover_table([asdict(cell) for cell in rows])
-    with open(outdir / "componentB_crossovers_features.csv", "w", newline="") as fh:
-        w = csv.DictWriter(
-            fh, fieldnames=["c", "dsym", "quantity", "empirical", "status"]
-        )
-        w.writeheader()
-        w.writerows(features_table)
-    print("\n[B] crossovers of the dense k-PGM and the Rc-PGM:")
+    print(f"\n[B] {name}: results -> {outdir / 'componentB.csv'}")
+    print(f"\n[B] {name}: crossovers of the dense k-PGM and the Rc-PGM:")
     print(format_table(table))
-    print("\n[B] crossovers of the k-PGM with explicit features and the Rc-PGM:")
+    print(
+        f"\n[B] {name}: crossovers of the dense k-PGM and the k-PGM with "
+        "explicit features:"
+    )
+    print(format_dense_features_table(dense_features))
+    print(
+        f"\n[B] {name}: crossovers of the k-PGM with explicit features and the Rc-PGM:"
+    )
     print(format_features_table(features_table))
     try:
         for c in copies:
-            plot_B([r for r in rows if r.c == c], infos[c], outdir, suffix=f"_c{c}")
+            plot_B(
+                [r for r in rows if r.c == c],
+                infos[c],
+                outdir,
+                suffix=f"_c{c}",
+                dataset=name,
+            )
     except Exception as exc:  # matplotlib optional
         print(f"[B] plot skipped ({exc}); use componentB.csv")
+
+    return summary_records(
+        name,
+        d_raw,
+        l,
+        {
+            PAIR_DENSE_RC: table,
+            PAIR_DENSE_FEATURES: dense_features,
+            PAIR_FEATURES_RC: features_table,
+        },
+    )

@@ -1,8 +1,10 @@
 # Datasets
 
-Twelve datasets are used in the paper: eleven small benchmarks, which appear in
-Table 7 and in Component A of the benchmark harness, and Skin Segmentation,
-which is used in Component B.
+Fifteen datasets are used in the paper: eleven small benchmarks, which appear
+in Table 7 and in Component A of the benchmark harness, and the four datasets
+of the crossover sweep of Component B — Skin Segmentation, MAGIC Gamma
+Telescope, Pen-Based Recognition of Handwritten Digits (`pendigits`) and Letter
+Recognition (`letter`).
 
 **None of them is carried in this repository.** `datasets/` is empty until it is
 filled by
@@ -37,7 +39,7 @@ Useful options:
 
 ## File format
 
-The eleven CSV files are **header-less**, comma-separated, CRLF-terminated,
+The fourteen CSV files are **header-less**, comma-separated, CRLF-terminated,
 and the **last column is the integer class label**, taking the consecutive
 values `0 .. l-1`. This is the layout that `pgm select` and the harness
 read.
@@ -60,6 +62,9 @@ features and the class label in `{1,2}`.
 | `led7.csv` | 3200 | 7 | 10 | PMLB `led7` | MIT | none |
 | `new-thyroid.csv` | 215 | 5 | 3 | PMLB `new_thyroid` | MIT | relabel classes to `0..2` |
 | `Skin_NonSkin.txt` | 245057 | 3 | 2 | UCI Skin Segmentation (id 229) | CC BY 4.0 | none |
+| `magic.csv` | 19020 | 10 | 2 | UCI MAGIC Gamma Telescope (id 159), `magic04.data` | CC BY 4.0 | relabel classes `g → 0`, `h → 1` |
+| `pendigits.csv` | 10992 | 16 | 10 | UCI Pen-Based Recognition of Handwritten Digits (id 81), `pendigits.tra` then `pendigits.tes` | CC BY 4.0 | the two files concatenated, in that order |
+| `letter.csv` | 20000 | 16 | 26 | UCI Letter Recognition (id 59), `letter-recognition.data` | CC BY 4.0 | class moved from the first to the last column; relabel `A … Z → 0 … 25` |
 
 PMLB releases are stored with Git LFS, so they are fetched through
 `media.githubusercontent.com`, which serves the file itself rather than the LFS
@@ -107,7 +112,9 @@ instead of 0.909.
 
 The order is therefore part of what the script restores:
 
-- ten of the eleven files keep the order of their public release
+- the three further datasets of Component B keep the order of their UCI
+  release (`pendigits`: the training file, then the test file);
+- ten of the eleven files of Table 7 keep the order of their public release
   (`"row_order": "source"`); the rows removed by the zero-feature filter simply
   drop out, leaving the remaining ones in place;
 - `car.csv` is a *stable partition* of that order: the 1353 rows whose source
@@ -147,6 +154,12 @@ are not covered by that licence and carry the terms of their sources.
 - **UCI Machine Learning Repository** — CC BY 4.0.
   Bhatt, R., Dhall, A. (2012). *Skin Segmentation.* UCI Machine Learning
   Repository. https://doi.org/10.24432/C5T30C
+  Bock, R. (2004). *MAGIC Gamma Telescope.* UCI Machine Learning Repository.
+  https://doi.org/10.24432/C52C8B
+  Alpaydin, E., Alimoglu, F. (1996). *Pen-Based Recognition of Handwritten
+  Digits.* UCI Machine Learning Repository. https://doi.org/10.24432/C5MG6K
+  Slate, D. (1991). *Letter Recognition.* UCI Machine Learning Repository.
+  https://doi.org/10.24432/C5ZP40
 
 Several of these datasets originate from the UCI Machine Learning Repository
 and are redistributed by PMLB and OpenML; please cite the original sources

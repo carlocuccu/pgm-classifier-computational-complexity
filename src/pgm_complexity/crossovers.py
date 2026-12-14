@@ -1,8 +1,12 @@
 """Empirical crossovers of Component B, set against the theoretical thresholds.
 
-For every copy number and every measured quantity, the empirical crossover is
-the training-set size N at which the dense k-PGM becomes more expensive than
-the Rc-PGM and stays so up to the end of the sweep. It is located by linear
+Three pairs of realizations are compared: the dense k-PGM and the Rc-PGM, the
+dense k-PGM and the k-PGM with explicit features (both with a theoretical
+threshold), and the k-PGM with explicit features and the Rc-PGM (measured
+only). For every copy number and every measured quantity, the empirical
+crossover is the training-set size N at which the first realization of the
+pair becomes more expensive than the second and stays so up to the end of the
+sweep. It is located by linear
 interpolation of log(cost_k-PGM / cost_Rc-PGM) in log N between the two sizes
 that bracket the last change of sign. The ratio empirical / theoretical is the
 implementation constant the thresholds leave out.
@@ -26,6 +30,26 @@ METRICS = (
 BELOW = "before the grid (k-PGM costlier at every N)"
 ABOVE = "beyond the grid (k-PGM cheaper at the largest N)"
 CROSSED = "crossed"
+
+# The dense k-PGM against the k-PGM with explicit features: the same measured
+# quantities, with the thresholds of the feat_* keys of `thresholds()`.
+DENSE_FEATURES_METRICS = (
+    ("fit_mean", "training time", "feat_tr_thr"),
+    ("fit_rss_peak", "training memory (peak RSS)", "feat_tr_thr"),
+    ("pred_mean", "prediction time", "feat_pred_thr"),
+    ("model_bytes", "stored model", "feat_model_thr"),
+)
+DENSE_FEATURES_BELOW = (
+    "before the grid (dense k-PGM costlier than the explicit features at every N)"
+)
+DENSE_FEATURES_ABOVE = (
+    "beyond the grid (dense k-PGM cheaper than the explicit features at the largest N)"
+)
+
+# The three pairs, as named in the summary of a sweep over several datasets.
+PAIR_DENSE_RC = "dense k-PGM / Rc-PGM"
+PAIR_DENSE_FEATURES = "dense k-PGM / explicit features"
+PAIR_FEATURES_RC = "explicit features / Rc-PGM"
 
 # The same statuses for the k-PGM with explicit features against the Rc-PGM.
 FEATURES_BELOW = "before the grid (k-PGM with explicit features costlier at every N)"
@@ -94,6 +118,130 @@ def crossover_table(rows, thresholds_by_c):
     return out
 
 
+def dense_features_crossover_table(rows, thresholds_by_c):
+    """Crossovers of the dense k-PGM and the k-PGM with explicit features.
+
+    One record per copy number and measured quantity: the training-set size
+    at which the dense k-PGM becomes more expensive than the k-PGM with
+    explicit features, against the threshold of the cost model (N = d_sym in
+    training time and memory). Runs up to v1.1.0 record no such threshold;
+    their records carry None.
+    """
+    out = []
+    for c in sorted(thresholds_by_c):
+        thr = thresholds_by_c[c]
+        cells = [r for r in rows if int(float(r["c"])) == c]
+        k = sorted((r for r in cells if r["method"] == "kpgm"), key=_n)
+        f = sorted((r for r in cells if r["method"] == "kpgm_features"), key=_n)
+        if not k or not f:
+            continue
+        N = [_n(x) for x in k]
+        for field, label, key in DENSE_FEATURES_METRICS:
+            emp, status = empirical_crossover(
+                N,
+                [float(x[field]) for x in k],
+                [float(x[field]) for x in f],
+                below=DENSE_FEATURES_BELOW,
+                above=DENSE_FEATURES_ABOVE,
+            )
+            theo = float(thr[key]) if key in thr else None
+            out.append(
+                {
+                    "c": c,
+                    "dsym": thr["dsym"],
+                    "quantity": label,
+                    "theoretical": theo,
+                    "empirical": emp,
+                    "status": status,
+                    "ratio": emp / theo if emp is not None and theo else None,
+                }
+            )
+    return out
+
+
+def summary_records(dataset, d_raw, l, tables):
+    """The crossover tables of one dataset, flattened for the summary of a
+    sweep over several datasets. ``d_raw`` is the number of features, before
+    the encoding adds one (d = d_raw + 1 in the manuscript).
+
+    ``tables`` maps each pair name to the records of its table; the records
+    of the pair without a threshold get None in the theoretical columns.
+    """
+    out = []
+    for pair, records in tables.items():
+        for rec in records:
+            out.append(
+                {
+                    "dataset": dataset,
+                    "d_raw": d_raw,
+                    "l": l,
+                    "c": rec["c"],
+                    "dsym": rec["dsym"],
+                    "pair": pair,
+                    "quantity": rec["quantity"],
+                    "theoretical": rec.get("theoretical"),
+                    "empirical": rec["empirical"],
+                    "status": rec["status"],
+                    "ratio": rec.get("ratio"),
+                }
+            )
+    return out
+
+
+SUMMARY_FIELDS = [
+    "dataset",
+    "d_raw",
+    "l",
+    "c",
+    "dsym",
+    "pair",
+    "quantity",
+    "theoretical",
+    "empirical",
+    "status",
+    "ratio",
+]
+
+
+def format_summary(records, quantity="training time") -> str:
+    """One line per dataset and copy number: the crossover of ``quantity``
+    for the three pairs, with the ratio to the threshold where there is one."""
+
+    def cell(rec):
+        if rec is None:
+            return "-"
+        if rec["empirical"] is None:
+            return "before" if rec["status"].startswith("before") else "beyond"
+        text = f"{rec['empirical']:.0f}"
+        if rec.get("ratio") is not None:
+            text += f" ({rec['ratio']:.2f})"
+        return text
+
+    pairs = (PAIR_DENSE_RC, PAIR_DENSE_FEATURES, PAIR_FEATURES_RC)
+    lines = [
+        f"{'dataset':<11}{'d_raw':>6}{'l':>4}{'c':>3}{'d_sym':>7}  "
+        + "".join(f"{p:>34}" for p in pairs)
+    ]
+    keys = sorted(
+        {(r["dataset"], r["c"]) for r in records},
+        key=lambda k: ([r["dataset"] for r in records].index(k[0]), k[1]),
+    )
+    for name, c in keys:
+        mine = [r for r in records if r["dataset"] == name and r["c"] == c]
+        first = mine[0]
+        by_pair = {
+            p: next(
+                (r for r in mine if r["pair"] == p and r["quantity"] == quantity), None
+            )
+            for p in pairs
+        }
+        lines.append(
+            f"{name:<11}{first['d_raw']:>6}{first['l']:>4}{c:>3}{first['dsym']:>7}  "
+            + "".join(f"{cell(by_pair[p]):>34}" for p in pairs)
+        )
+    return "\n".join(lines)
+
+
 def features_crossover_table(rows):
     """Crossovers of the k-PGM with explicit features and the Rc-PGM.
 
@@ -137,6 +285,23 @@ def format_features_table(records) -> str:
         note = "" if rec["status"] == CROSSED else rec["status"]
         lines.append(
             f"{rec['c']:>2} {rec['dsym']:>5}  {rec['quantity']:<27}{emp:>12}  {note}"
+        )
+    return "\n".join(lines)
+
+
+def format_dense_features_table(records) -> str:
+    lines = [
+        f"{'c':>2} {'d_sym':>5}  {'quantity':<27}{'theoretical':>12}"
+        f"{'empirical':>12}{'ratio':>8}  note"
+    ]
+    for rec in records:
+        theo = f"{rec['theoretical']:.0f}" if rec["theoretical"] is not None else "-"
+        emp = f"{rec['empirical']:.0f}" if rec["empirical"] is not None else "-"
+        ratio = f"{rec['ratio']:.2f}" if rec["ratio"] is not None else "-"
+        note = "" if rec["status"] == CROSSED else rec["status"]
+        lines.append(
+            f"{rec['c']:>2} {rec['dsym']:>5}  {rec['quantity']:<27}"
+            f"{theo:>12}{emp:>12}{ratio:>8}  {note}"
         )
     return "\n".join(lines)
 

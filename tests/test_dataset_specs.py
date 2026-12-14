@@ -1,6 +1,6 @@
 """The dataset specifications, and the files they describe.
 
-`pgm data fetch` carries everything needed to rebuild the twelve
+`pgm data fetch` carries everything needed to rebuild the fifteen
 datasets byte for byte: the source, the transformation, the row order, the
 column formatting and the digests. Those declarations have to be internally
 consistent before they can be trusted to reconstruct anything, and the files on
@@ -21,7 +21,13 @@ HEX32 = re.compile(r"^[0-9a-f]{32}$")
 
 
 def specs(datasets_script):
+    """The eleven datasets of Table 7."""
     return datasets_script.SOURCES
+
+
+def all_specs(datasets_script):
+    """Every CSV file: Table 7 and the further datasets of Component B."""
+    return {**datasets_script.SOURCES, **datasets_script.SWEEP_SOURCES}
 
 
 def test_the_eleven_small_datasets_are_declared(datasets_script):
@@ -41,6 +47,17 @@ def test_the_eleven_small_datasets_are_declared(datasets_script):
     }
 
 
+def test_the_further_datasets_of_component_b_are_declared(datasets_script):
+    sweep = datasets_script.SWEEP_SOURCES
+    assert set(sweep) == {"magic", "pendigits", "letter"}
+    assert not set(sweep) & set(specs(datasets_script)), "not part of Table 7"
+    shapes = {name: (s["n_features"], s["n_classes"]) for name, s in sweep.items()}
+    assert shapes == {"magic": (10, 2), "pendigits": (16, 10), "letter": (16, 26)}
+    for name, spec in sweep.items():
+        assert spec["repository"] == "UCI" and spec["members"], name
+        assert spec["row_order"] == "source", name
+
+
 def test_every_spec_is_complete(datasets_script):
     required = {
         "file",
@@ -57,9 +74,9 @@ def test_every_spec_is_complete(datasets_script):
         "sha256",
         "content_sha256",
     }
-    for name, spec in specs(datasets_script).items():
+    for name, spec in all_specs(datasets_script).items():
         assert required <= set(spec), f"{name} is missing {required - set(spec)}"
-        assert spec["repository"] in ("PMLB", "OpenML"), name
+        assert spec["repository"] in ("PMLB", "OpenML", "UCI"), name
         assert HEX32.match(spec["md5"]), name
         assert HEX64.match(spec["sha256"]), name
         assert HEX64.match(spec["content_sha256"]), name
@@ -67,7 +84,7 @@ def test_every_spec_is_complete(datasets_script):
 
 def test_column_types_cover_the_features_and_the_label(datasets_script):
     """One entry per column, and every entry is int or float."""
-    for name, spec in specs(datasets_script).items():
+    for name, spec in all_specs(datasets_script).items():
         types = spec["column_types"]
         assert len(types) == spec["n_features"] + 1, name
         assert set(types) <= {"int", "float"}, name
@@ -105,7 +122,7 @@ def test_skin_segmentation_is_declared_but_not_redistributed(datasets_script):
 def _present(datasets_script, repo_root):
     return [
         (name, repo_root / "datasets" / spec["file"], spec)
-        for name, spec in specs(datasets_script).items()
+        for name, spec in all_specs(datasets_script).items()
         if (repo_root / "datasets" / spec["file"]).exists()
     ]
 
@@ -139,6 +156,6 @@ def test_files_on_disk_have_the_declared_shape(datasets_script, repo_root):
 @pytest.mark.network
 def test_rebuild_from_the_public_sources(datasets_script):
     """The transformation still reproduces every file, byte for byte."""
-    for name, spec in specs(datasets_script).items():
+    for name, spec in all_specs(datasets_script).items():
         raw = datasets_script.materialize(name, spec)
         assert datasets_script.matches(raw, spec), name

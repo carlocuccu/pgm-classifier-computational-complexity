@@ -49,14 +49,23 @@ def bold(text: str, is_best: bool) -> str:
 
 
 def load(results: Path):
+    """Component A, and the Component B run of every swept dataset as
+    {dataset: (rows, meta)}."""
+    from pgm_complexity.sweep import componentB_dirs
+
     a = {
         (r["method"], r["dataset"]): r
         for r in csv.DictReader((results / "componentA.csv").open())
     }
     a_meta = json.loads((results / "componentA_meta.json").read_text())
-    b = list(csv.DictReader((results / "componentB.csv").open()))
-    b_meta = json.loads((results / "componentB_meta.json").read_text())
-    return a, a_meta, b, b_meta
+    b_runs = {
+        name: (
+            list(csv.DictReader((path / "componentB.csv").open())),
+            json.loads((path / "componentB_meta.json").read_text()),
+        )
+        for name, path in componentB_dirs(results).items()
+    }
+    return a, a_meta, b_runs
 
 
 def component_a_table(a, a_meta) -> str:
@@ -171,18 +180,62 @@ def _cells(b, c, method=None):
     return sorted(rows, key=lambda r: float(r["N"]))
 
 
-def component_b_report(b, b_meta) -> None:
+def component_b_report(b_runs) -> None:
+    """Every dataset of the sweep, then the summary of the crossovers."""
     from pgm_complexity.crossovers import (
+        PAIR_DENSE_FEATURES,
+        PAIR_DENSE_RC,
+        PAIR_FEATURES_RC,
         crossover_table,
+        dense_features_crossover_table,
         features_crossover_table,
-        format_features_table,
-        format_table,
+        format_summary,
+        summary_records,
     )
 
     print()
     print("=" * 78)
     print("COMPONENT B")
     print("=" * 78)
+
+    summary = []
+    for name, (b, b_meta) in b_runs.items():
+        _component_b_dataset(name, b, b_meta)
+        infos = _thresholds_by_c(b, b_meta)
+        summary.extend(
+            summary_records(
+                name,
+                b_meta.get("d_raw", int(float(b[0]["d"]))),
+                b_meta.get("l", int(float(b[0]["l"]))),
+                {
+                    PAIR_DENSE_RC: crossover_table(b, infos),
+                    PAIR_DENSE_FEATURES: dense_features_crossover_table(b, infos),
+                    PAIR_FEATURES_RC: features_crossover_table(b),
+                },
+            )
+        )
+
+    print("\n" + "-" * 78)
+    print("Summary over the datasets: training-time crossover, N at which the")
+    print("first realization of the pair becomes, and stays, the more expensive")
+    print("(ratio to the threshold in brackets; before/beyond: outside the grid):\n")
+    print(format_summary(summary))
+
+
+def _component_b_dataset(name, b, b_meta) -> None:
+    from pgm_complexity.crossovers import (
+        crossover_table,
+        dense_features_crossover_table,
+        features_crossover_table,
+        format_dense_features_table,
+        format_features_table,
+        format_table,
+    )
+
+    print("\n" + "-" * 78)
+    grid = b_meta.get("grid")
+    print(f"{name}" + (f", N = {grid[0]} ... {grid[-1]}" if grid else ""))
+    print("-" * 78)
 
     infos = _thresholds_by_c(b, b_meta)
     methods = [
@@ -216,6 +269,11 @@ def component_b_report(b, b_meta) -> None:
     print("\nCrossovers of the dense k-PGM and the Rc-PGM (N at which the k-PGM")
     print("becomes, and stays, the more expensive), against the thresholds:")
     print(format_table(crossover_table(b, infos)))
+
+    print("\nCrossovers of the dense k-PGM and the k-PGM with explicit features")
+    print("(N at which the dense k-PGM becomes, and stays, the more expensive),")
+    print("against the thresholds:")
+    print(format_dense_features_table(dense_features_crossover_table(b, infos)))
 
     print("\nCrossovers of the k-PGM with explicit features and the Rc-PGM (N at")
     print("which the former becomes, and stays, the more expensive; no threshold:")

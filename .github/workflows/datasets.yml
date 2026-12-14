@@ -5,7 +5,7 @@ name: Datasets
 # on sources this project does not control, so it is checked on a schedule
 # rather than discovered by a reader months later. A red run here means an
 # upstream release moved, a URL changed, or a mirror went away -- and the
-# digests say exactly which of the twelve files is affected.
+# digests say exactly which of the fifteen files is affected.
 
 on:
   schedule:

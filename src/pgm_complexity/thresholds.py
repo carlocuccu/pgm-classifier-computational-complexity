@@ -151,6 +151,13 @@ def thresholds(N, d_raw, c, l, r_g=None, class_fraction=None):
     ``pred_thr``: prediction time, N (d + r) > d d_sym + l d_sym^2.
     ``model_thr``: stored model, N (d + r) > l d_sym^2, a count of scalars.
     r_g defaults to min(N, d_sym), the largest possible rank.
+
+    The ``feat_*`` keys are the thresholds above which the k-PGM with explicit
+    features is cheaper than the dense k-PGM. ``feat_tr_thr``: training time
+    and training memory, N > d_sym for both. ``feat_pred_thr``: prediction
+    time, N (d + r) > d d_sym + r d_sym + l r^2, i.e.
+    N > d_sym + l r^2 / (d + r). ``feat_model_thr``: stored model,
+    N (d + r) > d_sym r + l r^2.
     """
     d = d_raw + 1
     ds = dsym_of(d_raw, c)
@@ -163,6 +170,9 @@ def thresholds(N, d_raw, c, l, r_g=None, class_fraction=None):
         "tr_mem_thr_class": _quadratic_threshold(pi * ds**2 + ds, l * ds**2),
         "pred_thr": (d * ds + l * ds**2) / (d + r),
         "model_thr": l * ds**2 / (d + r),
+        "feat_tr_thr": float(ds),
+        "feat_pred_thr": ds + l * r**2 / (d + r),
+        "feat_model_thr": (ds * r + l * r**2) / (d + r),
     }
 
 

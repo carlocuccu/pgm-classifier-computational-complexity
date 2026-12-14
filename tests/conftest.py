@@ -54,10 +54,11 @@ def datasets_script():
     from types import SimpleNamespace
 
     from pgm_complexity.data import build
-    from pgm_complexity.data.specs import CAR_TAIL, SKIN, SOURCES
+    from pgm_complexity.data.specs import CAR_TAIL, SKIN, SOURCES, SWEEP_SOURCES
 
     return SimpleNamespace(
         SOURCES=SOURCES,
+        SWEEP_SOURCES=SWEEP_SOURCES,
         CAR_TAIL=CAR_TAIL,
         SKIN=SKIN,
         matches=build.matches,

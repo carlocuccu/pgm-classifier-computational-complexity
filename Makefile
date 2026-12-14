@@ -4,7 +4,7 @@
 #   make estimators add PyTorch, for the classifiers and the -m torch tests
 #   make lint      what CI checks: ruff, formatting
 #   make test      the test suite; the estimator tests skip without PyTorch
-#   make data      download and rebuild the twelve datasets
+#   make data      download and rebuild the fifteen datasets
 #   make check     verify the datasets on disk against their digests, offline
 #   make selftest  exercise the whole measurement pipeline, without PyTorch
 #   make repro     reproduce every reported artefact from scratch

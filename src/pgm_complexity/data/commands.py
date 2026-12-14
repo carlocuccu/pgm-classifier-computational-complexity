@@ -19,7 +19,11 @@ from pgm_complexity.data.build import (
     row,
     write,
 )
-from pgm_complexity.data.specs import SKIN, SOURCES
+from pgm_complexity.data.specs import SKIN, SOURCES, SWEEP_SOURCES
+
+# The eleven datasets of Table 7 and the further datasets of the crossover
+# sweep; Skin Segmentation, downloaded as it is, is handled on its own.
+ALL_SOURCES = {**SOURCES, **SWEEP_SOURCES}
 
 
 # ==========================================================================
@@ -28,12 +32,13 @@ from pgm_complexity.data.specs import SKIN, SOURCES
 def sources() -> int:
     print(f"{'dataset':<20}{'rows':>7}{'feat':>6}{'cls':>5}  {'licence':<12}source")
     print("-" * 96)
-    for name, spec in SOURCES.items():
-        origin = (
-            f"PMLB {spec['pmlb_name']}"
-            if spec["repository"] == "PMLB"
-            else f"OpenML id {spec['data_id']}"
-        )
+    for name, spec in ALL_SOURCES.items():
+        if spec["repository"] == "PMLB":
+            origin = f"PMLB {spec['pmlb_name']}"
+        elif spec["repository"] == "UCI":
+            origin = f"UCI id {spec['uci_id']}"
+        else:
+            origin = f"OpenML id {spec['data_id']}"
         print(row(name, spec, f"{spec['licence']:<12}{origin}"))
     print(
         row(
@@ -57,7 +62,7 @@ def check(outdir: Path, names: list, want_skin: bool) -> int:
     print(f"{'dataset':<20}{'rows':>7}{'feat':>6}{'cls':>5}  digest")
     print("-" * 60)
     for name in names:
-        spec = SOURCES[name]
+        spec = ALL_SOURCES[name]
         target = outdir / spec["file"]
         if not target.exists():
             print(blank_row(name, "MISSING"))
@@ -100,7 +105,7 @@ def fetch(outdir: Path, names: list, want_skin: bool, force: bool) -> int:
     failures = 0
 
     for name in names:
-        spec = SOURCES[name]
+        spec = ALL_SOURCES[name]
         target = outdir / spec["file"]
 
         if target.exists() and not force and matches(target.read_bytes(), spec):
@@ -161,9 +166,9 @@ def fetch(outdir: Path, names: list, want_skin: bool, force: bool) -> int:
     if skin_failed:
         print(
             "Skin Segmentation could not be fetched from UCI nor from its "
-            "OpenML mirror.\nThe eleven small datasets are in place: "
-            "Table 7 and Component A of the harness\ncan run; only "
-            "`pgm bench b` needs this file."
+            "OpenML mirror.\nThe other datasets are in place: Table 7, "
+            "Component A and the sweeps of\nComponent B on the other datasets "
+            "can run; only the Skin Segmentation sweep\nneeds this file."
         )
         return 1
     print("Every dataset is in place and matches its digest byte for byte.")

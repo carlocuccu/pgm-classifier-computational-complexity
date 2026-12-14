@@ -39,10 +39,28 @@ DATASETS = (
 DEFAULT_A = ["balance-scale", "haberman", "iris", "led7", "ecoli", "car"]
 
 SKIN_FILE = "Skin_NonSkin.txt"
-# Component B sweeps N at several copy numbers. d_raw = 3 -> d_enc = 4, so
-# d_sym = C(c + 3, c) = 10, 20, 35, 56, 84, 120 for c = 2 ... 7.
-SKIN_COPIES = [2, 3, 4, 5, 6, 7]
-SKIN_TEST = 2000
-# From N = 25, so that the thresholds of the smallest copy numbers (about 13
-# at c = 2) fall inside the sweep, up to N = 8000.
-DEFAULT_SWEEP = [25, 50, 100, 250, 500, 1000, 1750, 3000, 5000, 8000]
+
+# Component B sweeps N, at several copy numbers, on every dataset of SWEEPS.
+# The grid of a dataset is BASE_SWEEP cut at its largest N: ``nmax`` when
+# given, else the samples left after the test set, capped at SWEEP_CAP (see
+# `sweep.sweep_grid`). The copy numbers are those whose training-time
+# threshold falls inside that grid (`pgm bench plan` prints where every
+# threshold falls). d_enc = d_raw + 1:
+#   skin       d_raw =  3, l =  2: d_sym = 10, 20, 35, 56, 84, 120 (c = 2 ... 7)
+#   magic      d_raw = 10, l =  2: d_sym = 66, 286, 1001            (c = 2 ... 4)
+#   pendigits  d_raw = 16, l = 10: d_sym = 153, 969                 (c = 2, 3)
+#   letter     d_raw = 16, l = 26: d_sym = 153, 969                 (c = 2, 3)
+# Skin keeps the grid of the earlier runs, up to N = 8000.
+SWEEPS = {
+    "skin": {"copies": [2, 3, 4, 5, 6, 7], "nmax": 8000},
+    "magic": {"copies": [2, 3, 4], "nmax": None},
+    "pendigits": {"copies": [2, 3], "nmax": None},
+    "letter": {"copies": [2, 3], "nmax": None},
+}
+SKIN_COPIES = SWEEPS["skin"]["copies"]
+# The test set of every sweep, drawn once, stratified, before the grid.
+SWEEP_TEST = 2000
+SWEEP_CAP = 16000
+# From N = 25, so that the thresholds of the smallest copy numbers (about 15
+# at c = 2 on Skin) fall inside the sweep.
+BASE_SWEEP = [25, 50, 100, 250, 500, 1000, 1750, 3000, 5000, 8000, 12000, 16000]

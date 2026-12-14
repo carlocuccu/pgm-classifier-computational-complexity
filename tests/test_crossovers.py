@@ -19,10 +19,17 @@ from pgm_complexity.crossovers import (
     ABOVE,
     BELOW,
     CROSSED,
+    DENSE_FEATURES_BELOW,
     FEATURES_ABOVE,
+    PAIR_DENSE_FEATURES,
+    PAIR_DENSE_RC,
+    PAIR_FEATURES_RC,
     crossover_table,
+    dense_features_crossover_table,
     empirical_crossover,
     features_crossover_table,
+    format_summary,
+    summary_records,
 )
 
 N = [100, 200, 400, 800]
@@ -119,6 +126,58 @@ def test_features_table_compares_the_two_explicit_realizations():
     assert {t["dsym"] for t in table if t["c"] == 2} == {10}
 
 
+def test_dense_features_table_sets_the_crossover_against_its_threshold():
+    """The dense k-PGM against the k-PGM with explicit features: the crossover
+    and its ratio to the feat_* thresholds."""
+    rows = []
+    for c in (2, 3):
+        for n in N:
+            # c = 2: n^2 / 300 against n, equal at N = 300; c = 3: dense costlier.
+            dense = n * n / 300 if c == 2 else 2.0 * n
+            rows.append(_row("kpgm", n, c, **dict.fromkeys(
+                ("fit_mean", "fit_rss_peak", "pred_mean", "model_bytes"), dense)))  # fmt: skip
+            rows.append(_row("kpgm_features", n, c, **dict.fromkeys(
+                ("fit_mean", "fit_rss_peak", "pred_mean", "model_bytes"), float(n))))  # fmt: skip
+    thr = {
+        c: {"dsym": 10 * c, "feat_tr_thr": 150.0, "feat_pred_thr": 200.0,
+            "feat_model_thr": 100.0}
+        for c in (2, 3)
+    }  # fmt: skip
+    table = dense_features_crossover_table(rows, thr)
+    assert len(table) == 2 * 4
+    t2 = next(t for t in table if t["c"] == 2 and t["quantity"] == "training time")
+    assert t2["empirical"] == pytest.approx(300, rel=1e-9)
+    assert t2["theoretical"] == 150.0 and t2["ratio"] == pytest.approx(2.0)
+    p2 = next(t for t in table if t["c"] == 2 and t["quantity"] == "prediction time")
+    assert p2["ratio"] == pytest.approx(1.5)
+    t3 = next(t for t in table if t["c"] == 3 and t["quantity"] == "training time")
+    assert t3["status"] == DENSE_FEATURES_BELOW and t3["ratio"] is None
+    # A run without feat_* thresholds (up to v1.1.0) still gives the crossover.
+    old = dense_features_crossover_table(rows, {2: {"dsym": 20}})
+    assert old[0]["theoretical"] is None and old[0]["empirical"] is not None
+
+
+def test_summary_gathers_the_three_pairs_of_every_dataset():
+    rec = {"c": 2, "dsym": 10, "quantity": "training time", "empirical": 140.0,
+           "status": CROSSED, "theoretical": 14.0, "ratio": 10.0}  # fmt: skip
+    beyond = {"c": 2, "dsym": 10, "quantity": "training time", "empirical": None,
+              "status": FEATURES_ABOVE}  # fmt: skip
+    summary = []
+    for name, d_raw, l in (("skin", 3, 2), ("letter", 16, 26)):
+        summary += summary_records(
+            name, d_raw, l,
+            {PAIR_DENSE_RC: [rec], PAIR_DENSE_FEATURES: [rec],
+             PAIR_FEATURES_RC: [beyond]},
+        )  # fmt: skip
+    assert len(summary) == 6
+    assert {r["dataset"] for r in summary} == {"skin", "letter"}
+    no_threshold = [r for r in summary if r["pair"] == PAIR_FEATURES_RC]
+    assert all(r["theoretical"] is None and r["ratio"] is None for r in no_threshold)
+    text = format_summary(summary)
+    assert "140 (10.00)" in text and "beyond" in text
+    assert text.splitlines()[1].startswith("skin")
+
+
 # ---------------------------------------------------------------------------
 # The two components on a small synthetic problem
 # ---------------------------------------------------------------------------
@@ -132,51 +191,82 @@ def synthetic(monkeypatch):
     X = np.vstack([c + 0.5 * rng.normal(size=(150, 3)) for c in centres])
     y = np.repeat([1.0, 2.0], 150)
     monkeypatch.setattr(components, "load_dataset", lambda name: (X.copy(), y.copy()))
-    monkeypatch.setattr(components, "SKIN_TEST", 60)
+    monkeypatch.setattr(components, "SWEEP_TEST", 60)
     return X, y
 
 
 @pytest.mark.torch
-def test_component_b_sweeps_every_copy_number_with_three_classifiers(
+def test_component_b_sweeps_every_dataset_and_copy_number_with_three_classifiers(
     synthetic, tmp_path
 ):
+    """The same code for every dataset: here two names on the same synthetic
+    data, each with its own directory, and one summary for both."""
     pytest.importorskip("torch")
     from pgm_complexity.bench.components import component_B
 
     args = SimpleNamespace(
-        seed=1, reps=1, nmax=10_000, sweep=[40, 80, 160], copies=[2, 3],
-        outdir=str(tmp_path),
+        seed=1, reps=1, nmax=160, sweep=[40, 80, 160], copies=[2, 3],
+        sweep_datasets=["skin", "magic"], outdir=str(tmp_path),
     )  # fmt: skip
     component_B(args)
 
-    with open(tmp_path / "componentB.csv") as fh:
-        rows = list(csv.DictReader(fh))
-    meta = json.loads((tmp_path / "componentB_meta.json").read_text())
-    with open(tmp_path / "componentB_crossovers.csv") as fh:
-        table = list(csv.DictReader(fh))
+    root = tmp_path / "componentB"
+    for name in ("skin", "magic"):
+        out = root / name
+        with open(out / "componentB.csv") as fh:
+            rows = list(csv.DictReader(fh))
+        meta = json.loads((out / "componentB_meta.json").read_text())
+        with open(out / "componentB_crossovers.csv") as fh:
+            table = list(csv.DictReader(fh))
 
-    assert {(r["method"], r["c"]) for r in rows} == {
-        (m, c) for m in ("kpgm", "kpgm_features", "rcpgm") for c in ("2", "3")
+        assert {(r["method"], r["c"]) for r in rows} == {
+            (m, c) for m in ("kpgm", "kpgm_features", "rcpgm") for c in ("2", "3")
+        }
+        assert meta["dataset"] == name and meta["grid"] == [40, 80, 160]
+        assert meta["copies"] == [2, 3] and set(meta["thresholds"]) == {"2", "3"}
+        assert all("feat_tr_thr" in info for info in meta["thresholds"].values())
+        assert len(table) == 2 * 4
+        for extra in ("features", "dense_features"):
+            with open(out / f"componentB_crossovers_{extra}.csv") as fh:
+                assert len(list(csv.DictReader(fh))) == 2 * 4
+        # The three classifiers are the same classifier.
+        for c in ("2", "3"):
+            for n in {r["N"] for r in rows}:
+                acc = {r["accuracy"] for r in rows if r["c"] == c and r["N"] == n}
+                assert len(acc) == 1
+        for c in (2, 3):
+            assert (out / f"componentB_crossover_c{c}.png").exists()
+
+    with open(root / "componentB_summary.csv") as fh:
+        summary = list(csv.DictReader(fh))
+    # Two datasets, two copy numbers, three pairs, four quantities.
+    assert len(summary) == 2 * 2 * 3 * 4
+    assert {r["pair"] for r in summary} == {
+        PAIR_DENSE_RC,
+        PAIR_DENSE_FEATURES,
+        PAIR_FEATURES_RC,
     }
-    assert meta["copies"] == [2, 3] and set(meta["thresholds"]) == {"2", "3"}
-    assert len(table) == 2 * 4
-    with open(tmp_path / "componentB_crossovers_features.csv") as fh:
-        features = list(csv.DictReader(fh))
-    assert len(features) == 2 * 4
-    # The three classifiers are the same classifier.
-    for c in ("2", "3"):
-        for n in {r["N"] for r in rows}:
-            acc = {r["accuracy"] for r in rows if r["c"] == c and r["N"] == n}
-            assert len(acc) == 1
-    for c in (2, 3):
-        assert (tmp_path / f"componentB_crossover_c{c}.png").exists()
 
     # The one-page figure is redrawn from what was written, one row per c.
     from pgm_complexity.figures import replot_B
 
-    assert replot_B(tmp_path, combined=True) == 0
-    assert (tmp_path / "componentB_crossover_all.pdf").exists()
-    assert (tmp_path / "componentB_crossover_all.png").exists()
+    assert replot_B(root / "skin", combined=True) == 0
+    assert (root / "skin" / "componentB_crossover_all.pdf").exists()
+    assert (root / "skin" / "componentB_crossover_all.png").exists()
+
+    # The report of the paper reads both datasets back.
+    from pgm_complexity.paper import component_b_report
+    from pgm_complexity.sweep import componentB_dirs
+
+    assert list(componentB_dirs(tmp_path)) == ["skin", "magic"]
+    runs = {
+        name: (
+            list(csv.DictReader((path / "componentB.csv").open())),
+            json.loads((path / "componentB_meta.json").read_text()),
+        )
+        for name, path in componentB_dirs(tmp_path).items()
+    }
+    component_b_report(runs)
 
 
 @pytest.mark.torch

@@ -1,7 +1,7 @@
 """What each dataset is, and what it must come out as.
 
 Source, licence, transformation, row order, column formatting and digests --
-everything scripts and tests need in order to rebuild the twelve files and
+everything scripts and tests need in order to rebuild the fifteen files and
 prove that the rebuild is the same file. This module is data: it imports
 nothing and executes nothing.
 """
@@ -601,4 +601,66 @@ SKIN = {
     "bytes": 3400818,
     "md5": "64ec30a3d91338593ecb62583526b93e",
     "sha256": "e30c0a845385dcc95a45c45ed263465674a49638e98ef740afd520769c7714a4",
+}
+
+
+# The further datasets of the crossover sweep (Component B), besides Skin
+# Segmentation. Not used by `pgm select` nor by Component A. Each is the UCI
+# release, read from the members of its archive in the order listed, with the
+# class column moved last and relabelled onto 0..l-1.
+SWEEP_SOURCES = {
+    "magic": {
+        "file": "magic.csv",
+        "repository": "UCI",
+        "uci_id": 159,
+        "url": "https://archive.ics.uci.edu/static/public/159/magic+gamma+telescope.zip",
+        "members": ["magic04.data"],
+        "label_column": -1,
+        "licence": "CC BY 4.0",
+        "rule": "identity",
+        "n_rows": 19020,
+        "n_features": 10,
+        "n_classes": 2,
+        "column_types": ["float"] * 10 + ["int"],
+        "row_order": "source",
+        "md5": "948e8e2897cbe5d46954cf518fb1f724",
+        "sha256": "7268a6044694817a5f9f4aaba9915f3a491d5e880b7f533baa33ea82eb6ee116",
+        "content_sha256": "41e7485c8306d91817760688fd3d3900f29b20f980024e1054935136bdf81153",
+    },
+    "pendigits": {
+        "file": "pendigits.csv",
+        "repository": "UCI",
+        "uci_id": 81,
+        "url": "https://archive.ics.uci.edu/static/public/81/pen+based+recognition+of+handwritten+digits.zip",
+        "members": ["pendigits.tra", "pendigits.tes"],
+        "label_column": -1,
+        "licence": "CC BY 4.0",
+        "rule": "identity",
+        "n_rows": 10992,
+        "n_features": 16,
+        "n_classes": 10,
+        "column_types": ["int"] * 17,
+        "row_order": "source",
+        "md5": "460628efdc75ea1433e4257ba7a1a76f",
+        "sha256": "55c4b48ca503276312cc52542236fe73aa3f4abfd034cb172e11115a8a1c4109",
+        "content_sha256": "87fb6893fd9292bbe78e88b027a54ec763ca398c8c6ec3db88ebac419697b814",
+    },
+    "letter": {
+        "file": "letter.csv",
+        "repository": "UCI",
+        "uci_id": 59,
+        "url": "https://archive.ics.uci.edu/static/public/59/letter+recognition.zip",
+        "members": ["letter-recognition.data"],
+        "label_column": 0,
+        "licence": "CC BY 4.0",
+        "rule": "identity",
+        "n_rows": 20000,
+        "n_features": 16,
+        "n_classes": 26,
+        "column_types": ["int"] * 17,
+        "row_order": "source",
+        "md5": "e5da6f53d1cd8029e4aa7974735727d1",
+        "sha256": "49f4d342d072b1d12c95e99395761af7a29deb80817ac24805d73d346c509b51",
+        "content_sha256": "62749b91a59439efd52c77ee74014bbda577084f851532950cc8387e45448cc5",
+    },
 }

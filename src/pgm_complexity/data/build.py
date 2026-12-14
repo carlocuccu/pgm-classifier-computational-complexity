@@ -1,7 +1,7 @@
 """Download and prepare every dataset used in the paper.
 
 This is the only file needed to obtain the data: run it and `datasets/` is
-filled with the twelve files that `pgm select` and the benchmark harness
+filled with the fifteen files that `pgm select` and the benchmark harness
 (`pgm bench`) read.
 
     pgm data fetch
@@ -54,9 +54,16 @@ OpenML -- CC BY 4.0. `car` (id 21) and `cleveland-nominal` (id 40711); also
     Vanschoren, J., van Rijn, J.N., Bischl, B., Torgo, L. (2013). OpenML:
     networked science in machine learning. SIGKDD Explorations 15(2), 49-60.
 
-UCI Machine Learning Repository -- CC BY 4.0. Skin Segmentation (id 229).
+UCI Machine Learning Repository -- CC BY 4.0. Skin Segmentation (id 229),
+    and the further datasets of Component B: MAGIC Gamma Telescope (id 159),
+    Pen-Based Recognition of Handwritten Digits (id 81), Letter Recognition
+    (id 59).
     Bhatt, R., Dhall, A. (2012). Skin Segmentation. UCI Machine Learning
     Repository. https://doi.org/10.24432/C5T30C
+    Bock, R. (2004). MAGIC Gamma Telescope. https://doi.org/10.24432/C52C8B
+    Alpaydin, E., Alimoglu, F. (1996). Pen-Based Recognition of Handwritten
+    Digits. https://doi.org/10.24432/C5MG6K
+    Slate, D. (1991). Letter Recognition. https://doi.org/10.24432/C5ZP40
 
 Several of these datasets originate from UCI and are redistributed by PMLB and
 OpenML; please cite the original sources listed on the corresponding pages.
@@ -66,7 +73,10 @@ Transformations
 ---------------
 Every CSV file is header-less, comma-separated, CRLF-terminated, with the
 integer class label in the last column taking the consecutive values 0..l-1.
-The transformations are compositions of four elementary operations.
+The transformations are compositions of four elementary operations. The three
+UCI datasets of Component B only have their class column moved last (from the
+first column in `letter`) and relabelled; `pendigits` concatenates the
+training and the test file of the release, in that order.
 
 *Label-rank encoding* -- a nominal column is replaced by the rank of its value
 in the ascending lexicographic order of that column's distinct labels. Applies
@@ -213,6 +223,23 @@ def fetch_openml(data_id: int, as_string: bool = True):
     return frame
 
 
+def fetch_uci(spec: dict):
+    """Read a UCI archive into a data frame: the members of ``spec["members"]``,
+    header-less and comma-separated, concatenated in that order."""
+    import pandas as pd
+
+    with zipfile.ZipFile(io.BytesIO(get(spec["url"], timeout=600))) as archive:
+        parts = [
+            pd.read_csv(
+                io.BytesIO(archive.read(member)),
+                header=None,
+                skipinitialspace=True,
+            )
+            for member in spec["members"]
+        ]
+    return pd.concat(parts, ignore_index=True)
+
+
 # ==========================================================================
 # transformations
 # ==========================================================================
@@ -263,6 +290,13 @@ def build(name: str, spec: dict):
                     frame[column] = frame[column] + 1
         else:
             raise RuntimeError(f"{name}: no OpenML rule defined")
+
+    elif spec["repository"] == "UCI":
+        frame = fetch_uci(spec)
+        label = frame.columns[spec["label_column"]]
+        frame = frame[[c for c in frame.columns if c != label] + [label]]
+        # The class may be a letter (g/h, A..Z): relabelled before the cast.
+        frame[label] = relabel_consecutive(frame[label])
 
     else:
         raise RuntimeError(f"unknown repository {spec['repository']!r}")
