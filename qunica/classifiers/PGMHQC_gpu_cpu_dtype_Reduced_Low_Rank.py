@@ -51,8 +51,6 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
     ----------
     classes_ : ndarray, shape (n_classes,)
         Sorted classes.
-    qcentroids_ : ndarray, shape (n_classes, (n_features + 1)**n_copies, (n_features + 1)**n_copies)
-        Quantum Centroids for each class.
     pgms_ : list, shape (n_classes, (n_features + 1)**n_copies, (n_features + 1)**n_copies)
         Values for the Pretty Good Measurements. Only applicable when Pretty Good Measurement is 
         selected.
@@ -68,6 +66,10 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
         Helstrom bound is the upper bound on the probability that one can correctly 
         discriminate whether a quantum density is of which of the two binary quantum density 
         pattern. Only applicable when Helstrom Measurement is selected.         
+
+    The Quantum Centroids of the classes are computed in `fit`, where they give
+    the PGM (or the Helstrom observable) and the bound, and are not kept on the
+    fitted model: prediction uses only `pgms_` (or `proj_sums_`).
     """   
     
     # Initialize model hyperparameters
@@ -564,6 +566,10 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
             # When Pretty Good Measurement or Helstrom measurement is misspecified
             else:
                 raise ValueError('measure should be "pgm" or "hels"')
+
+            # The Quantum Centroids are needed only above: prediction uses
+            # pgms_ (or proj_sums_), so the fitted model does not keep them.
+            del self.qcentroids_
         return self
 
            
