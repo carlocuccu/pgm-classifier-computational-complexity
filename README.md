@@ -175,7 +175,7 @@ k-PGM when `N` exceeds the threshold
 | resource | threshold `N*` (`thresholds.thresholds`) |
 |---|---|
 | training time | `a* · d_sym`, `a*` the positive root of `a³ + δa² − (1 + δ)a − l`, `δ = d / d_sym`; of order `l^(1/3) · d_sym` |
-| training memory | positive root of `N² − d_sym² N − l d_sym²`, that is `d_sym² + l` to leading order (all densities at once); per-class peak of the implementation in `tr_mem_thr_class` |
+| training memory | positive root of `N² − (d_sym² + d_sym) N − l d_sym²`, that is `d_sym² + d_sym + l` to leading order (all densities at once, with the reduced vectors and the centroids held at the same time); per-class peak of the implementation in `tr_mem_thr_class` |
 | prediction time | `(d · d_sym + l · d_sym²) / (d + r_{G^c})` |
 | stored model | `l · d_sym² / (d + r_{G^c})` |
 

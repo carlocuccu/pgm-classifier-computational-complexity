@@ -5,7 +5,8 @@ elementary operations or stored scalars of a phase, written as the sum of the
 leading terms of its steps, with multiplicative constants set to one. A term
 is dropped only if another term of the same sum is at least as large for every
 admissible value of the parameters. The same rule is used for every
-realization, so that every comparison is between sums. N is the training-set
+realization, so that every comparison is between sums. Memory is a peak: its
+proxy is the sum of the quantities held at the same time. N is the training-set
 size, l the number of classes, d the encoded dimension (raw features + 1 for
 the amplitude encoding), d_sym = C(d + c - 1, c) the dimension of the
 symmetric subspace and r the retained numerical rank of K (equivalently of
@@ -49,12 +50,13 @@ def cost_proxies(N, d, dsym, l, r=None, n_max=None):
 
     Training memory. The input data (N d) are common to every realization and
     are not counted. Rc-PGM, two accountings: ``train_mem_batched``, all N
-    densities at once (N d_sym^2) plus the l operators; ``train_mem_class``,
-    the peak of the implementation, which forms the densities one class at a
-    time (n_max d_sym^2, n_max the size of the largest class) on top of the
-    reduced vectors (N d_sym) and the l operators (l d_sym^2). Dense k-PGM: the
-    N x N matrix (N^2). k-PGM with explicit features: the feature matrix
-    (N d_sym).
+    densities at once (N d_sym^2), held together with the reduced vectors they
+    are formed from (N d_sym) and the l centroids (l d_sym^2);
+    ``train_mem_class``, the peak of the implementation, which forms the
+    densities one class at a time (n_max d_sym^2, n_max the size of the
+    largest class) on top of the same reduced vectors and centroids. Dense
+    k-PGM: the N x N matrix (N^2). k-PGM with explicit features: the feature
+    matrix (N d_sym).
 
     Prediction (per test sample) and stored model. Rc-PGM: reduction of the
     test sample (d d_sym) and the l quadratic forms (l d_sym^2); model
@@ -68,7 +70,7 @@ def cost_proxies(N, d, dsym, l, r=None, n_max=None):
     return {
         "rcpgm": {
             "train_time": N * d * dsym + N * dsym**2 + l * dsym**3,
-            "train_mem_batched": N * dsym**2 + l * dsym**2,
+            "train_mem_batched": N * dsym**2 + N * dsym + l * dsym**2,
             "train_mem_class": n_max * dsym**2 + N * dsym + l * dsym**2,
             "pred_time": d * dsym + l * dsym**2,
             "pred_mem": l * dsym**2,
@@ -143,10 +145,11 @@ def thresholds(N, d_raw, c, l, r_g=None, class_fraction=None):
     a^3 + delta a^2 - (1 + delta) a - l with delta = d / d_sym
     (``_cubic_threshold``). Its order is l^(1/3) d_sym.
 
-    ``tr_mem_thr``: batched accounting, N^2 > N d_sym^2 + l d_sym^2, so
-    N* = d_sym^2 + l + O(l^2 / d_sym^2). ``tr_mem_thr_class``: per-class peak
-    of the implementation, with the largest class a fraction
-    ``class_fraction`` of N (default 1, a single class).
+    ``tr_mem_thr``: batched accounting, N^2 > N d_sym^2 + N d_sym + l d_sym^2,
+    so N* = d_sym^2 + d_sym + l - O(l / d_sym). ``tr_mem_thr_class``: per-class
+    peak of the implementation, with the largest class a fraction
+    ``class_fraction`` of N (default 1, a single class, where it coincides
+    with ``tr_mem_thr``).
 
     ``pred_thr``: prediction time, N (d + r) > d d_sym + l d_sym^2.
     ``model_thr``: stored model, N (d + r) > l d_sym^2, a count of scalars.
@@ -166,7 +169,7 @@ def thresholds(N, d_raw, c, l, r_g=None, class_fraction=None):
     return {
         "dsym": ds,
         "tr_time_thr": _cubic_threshold(d / ds, l) * ds,
-        "tr_mem_thr": _quadratic_threshold(ds**2, l * ds**2),
+        "tr_mem_thr": _quadratic_threshold(ds**2 + ds, l * ds**2),
         "tr_mem_thr_class": _quadratic_threshold(pi * ds**2 + ds, l * ds**2),
         "pred_thr": (d * ds + l * ds**2) / (d + r),
         "model_thr": l * ds**2 / (d + r),

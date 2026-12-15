@@ -21,7 +21,17 @@ d_sym = binomial(d + c - 1, c)
 
 is the dimension of the symmetric subspace. Each classifier keeps one colour in
 the three figures: pink for the k-PGM, blue for the c-PGM and green for the
-Rc-PGM. The legends state the conditions only.
+Rc-PGM. The legends state the conditions only. The boundaries are the exact
+thresholds of the batched accounting,
+
+```
+N*_c  = positive root of N² − d^(2c) N − l d^(2c)               (c-PGM)
+N*_Rc = positive root of N² − (d_sym² + d_sym) N − l d_sym²     (Rc-PGM)
+```
+
+that is `d^(2c) + l` and `d_sym² + d_sym + l` to leading order. They are drawn
+at `l = 2`; for every `l` from 2 to 26 the regions are the same cells of the
+grid.
 
 ## `pgm_vs_kpgm` — Figure 1
 
@@ -30,12 +40,13 @@ Training-memory condition of the c-PGM against the k-PGM, over
 
 | region | colour | inequality |
 |---|---|---|
-| below the surface | pink (k-PGM) | `N < d^(2c)` |
-| above the surface | blue (c-PGM) | `N > d^(2c)` |
+| below the surface | pink (k-PGM) | `N < N*_c` |
+| above the surface | blue (c-PGM) | `N > N*_c` |
 
-The c-PGM stores the `N` density operators of size `d^c × d^c` under the batched
-convention of the paper, hence the `d^(2c)` term; the dense k-PGM stores the
-`N × N` Gram matrix. `N > d^(2c)` is a sufficient condition: where it holds, the
+The c-PGM holds the `N` density operators of size `d^c × d^c` under the batched
+convention of the paper, together with the `l` centroids; the dense k-PGM stores
+the `N × N` Gram matrix. The surface is `N*_c`. The condition is sufficient:
+where it holds, the
 batched c-PGM needs less training memory than the dense k-PGM; where it does
 not, the comparison depends on the implementation (a streaming c-PGM needs less
 memory already for `N > sqrt(l) d^c`).
@@ -61,12 +72,14 @@ The same comparison as Figure 1, with the Rc-PGM added, over the same ranges.
 
 | region | colour | inequality |
 |---|---|---|
-| lowest | pink (k-PGM) | `N < d_sym^2` |
-| middle | green (Rc-PGM) | `d_sym^2 < N < d^(2c)` |
-| highest | blue (c-PGM) | `N > d^(2c)` |
+| lowest | pink (k-PGM) | `N < N*_Rc` |
+| middle | green (Rc-PGM) | `N*_Rc < N < N*_c` |
+| highest | blue (c-PGM) | `N > N*_c` |
 
-The regions are those of the two sufficient conditions `N > d_sym^2` and
-`N > d^(2c)`, which compare the batched Rc-PGM and c-PGM with the dense k-PGM.
+The regions are those of the two sufficient conditions of the batched Rc-PGM
+and c-PGM against the dense k-PGM. For the Rc-PGM the reduced vectors are held
+together with the densities; the lower surface is `N*_Rc`, the upper one
+`N*_c`, as in Figure 1.
 In the middle region the condition holds for the Rc-PGM, thanks to the
 dimensionality reduction, but not for the unreduced c-PGM; in the lowest region
 neither condition guarantees that the Rc-PGM or the c-PGM needs less training

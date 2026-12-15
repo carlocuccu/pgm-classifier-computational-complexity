@@ -71,7 +71,7 @@ def test_threshold_formulas(harness):
     delta = d / d_sym
     assert a**3 + delta * a**2 - (1 + delta) * a - l == pytest.approx(0, abs=1e-9)
     assert thr["tr_mem_thr"] ** 2 == pytest.approx(
-        d_sym**2 * thr["tr_mem_thr"] + l * d_sym**2
+        (d_sym**2 + d_sym) * thr["tr_mem_thr"] + l * d_sym**2
     )
     assert thr["pred_thr"] == pytest.approx((d * d_sym + l * d_sym**2) / (d + r))
     assert thr["model_thr"] == pytest.approx(l * d_sym**2 / (d + r))

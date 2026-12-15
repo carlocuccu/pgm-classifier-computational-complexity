@@ -62,10 +62,11 @@ def test_memory_thresholds_match_the_search(d_raw, c, l):
 
 @pytest.mark.parametrize("d_raw,c,l", GRID)
 def test_batched_memory_threshold_is_d_sym_squared_to_leading_order(d_raw, c, l):
-    """N* = d_sym^2 + l + O(l^2 / d_sym^2): the R1 value d_sym^2 to leading order."""
+    """N* = d_sym^2 + d_sym + l - O(l / d_sym): the R1 value d_sym^2 to leading
+    order."""
     ds = dsym_of(d_raw, c)
     thr = thresholds(1, d_raw, c, l)["tr_mem_thr"]
-    assert ds**2 < thr <= ds**2 + l
+    assert ds**2 + ds < thr <= ds**2 + ds + l
 
 
 @pytest.mark.parametrize("d_raw,c,l", GRID)
@@ -139,7 +140,7 @@ def test_threshold_values():
     ds, d = 56, 4
     assert thr["dsym"] == ds
     assert thr["tr_mem_thr"] == pytest.approx(
-        (ds**2 + math.sqrt(ds**4 + 8 * ds**2)) / 2
+        (ds**2 + ds + math.sqrt((ds**2 + ds) ** 2 + 8 * ds**2)) / 2
     )
     assert thr["tr_time_thr"] == pytest.approx(_cubic_threshold(d / ds, 2) * ds)
     assert thr["pred_thr"] == pytest.approx((d * ds + 2 * ds**2) / (d + ds))

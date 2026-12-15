@@ -114,10 +114,11 @@ def selftest(args):
     print(f"  preprocessing basis {tb * 1e3:.3f} ms, mapping {tm * 1e3:.3f} ms")
     print(f"  argmax agreement (mock): {agree:.3f}")
     th = thresholds(500, 3, 5, 2)
-    # Batched memory: N^2 > N d_sym^2 + l d_sym^2, root d_sym^2 + l - O(1/d_sym^2).
-    assert th["dsym"] == comb(8, 5) == 56 and abs(th["tr_mem_thr"] - 3138) < 0.01
+    # Batched memory: N^2 > N d_sym^2 + N d_sym + l d_sym^2, root
+    # d_sym^2 + d_sym + l - O(l / d_sym).
+    assert th["dsym"] == comb(8, 5) == 56 and abs(th["tr_mem_thr"] - 3193.96) < 0.01
     write_rows(OUT_DIR / "selftest.csv", [Cell("kpgm", "synthetic", len(tr), 3, 3, 2)])
     print(
-        "[selftest] harness OK; thresholds OK (dsym=56, N*_mem=3138); "
+        "[selftest] harness OK; thresholds OK (dsym=56, N*_mem=3194); "
         f"CSV written under {OUT_DIR}/"
     )

@@ -1,10 +1,15 @@
 """Draw Figures 1-3 of the paper, the three analytic figures.
 
 They plot closed-form expressions only; no data and no measurement enter them.
+The training-memory boundaries are the exact thresholds of the batched
+accounting: N*_c, the positive root of N^2 - d^(2c) N - l d^(2c) (c-PGM), and
+N*_Rc, the positive root of N^2 - (d_sym^2 + d_sym) N - l d_sym^2 (Rc-PGM).
+They are drawn at l = 2; for every l from 2 to 26 the regions are the same
+cells of the grid.
 
-  pgm_vs_kpgm           Figure 1: N < d^(2c) and N > d^(2c)
+  pgm_vs_kpgm           Figure 1: N < N*_c and N > N*_c
   reduced               Figure 2: d^c against d_sym = binomial(d + c - 1, c)
-  pgm_vs_kpgm_vs_rcpgm  Figure 3: N < d_sym^2, d_sym^2 < N < d^(2c), N > d^(2c)
+  pgm_vs_kpgm_vs_rcpgm  Figure 3: N < N*_Rc, N*_Rc < N < N*_c, N > N*_c
 
 Each classifier keeps one colour in the three figures: pink for the k-PGM, blue
 for the c-PGM and green for the Rc-PGM. The legends state the conditions only.
@@ -90,6 +95,27 @@ def _legend(fig, entries, fontsize=11):
     ).set_zorder(1000)
 
 
+# Classes at which the memory thresholds are drawn (see the module docstring).
+L = 2
+
+
+def _quadratic_root(b, s):
+    """Positive root of N^2 - b N - s."""
+    return (b + np.sqrt(b * b + 4 * s)) / 2
+
+
+def log10_mem_cpgm(d, c, l=L):
+    """log10 of the c-PGM threshold: N^2 > N d^(2c) + l d^(2c)."""
+    D2 = 10 ** (2 * c * np.log10(d))
+    return np.log10(_quadratic_root(D2, l * D2))
+
+
+def log10_mem_rcpgm(d, c, l=L):
+    """log10 of the Rc-PGM threshold: N^2 > N (d_sym^2 + d_sym) + l d_sym^2."""
+    ds = 10 ** log10_dsym(d, c)
+    return np.log10(_quadratic_root(ds**2 + ds, l * ds**2))
+
+
 def _grid(nd, nc, nz):
     """Voxel corners and cell centres over d in [1, 50], c in [2, 6], log10 N in
     [5, 6]."""
@@ -114,13 +140,15 @@ D_TICKS = [1, 10, 20, 30, 40, 50]
 
 def fig_pgm_vs_kpgm():
     X, Y, Z, Dc, Cc, Zc = _grid(49, 22, 26)
-    hi = 2 * Cc * np.log10(Dc)  # log10(d^(2c))
+    hi = log10_mem_cpgm(Dc, Cc)  # d^(2c) + l to leading order
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(111, projection="3d")
     _voxels(ax, X, Y, Z, Zc <= hi, PINK)
     _voxels(ax, X, Y, Z, Zc > hi, BLUE)
     _style3d(ax, N_LABEL, 5, 6, D_TICKS)
-    _legend(fig, [(PINK, r"$N < d^{\,2c}$"), (BLUE, r"$N > d^{\,2c}$")])
+    _legend(
+        fig, [(PINK, r"$N < N^{*}_{\mathrm{c}}$"), (BLUE, r"$N > N^{*}_{\mathrm{c}}$")]
+    )
     _save(fig, "pgm_vs_kpgm")
 
 
@@ -167,8 +195,8 @@ def fig_reduced():
 
 def fig_pgm_vs_kpgm_vs_rcpgm():
     X, Y, Z, Dc, Cc, Zc = _grid(49, 22, 26)
-    hi = 2 * Cc * np.log10(Dc)  # log10(d^(2c))
-    lo = 2 * log10_dsym(Dc, Cc)  # log10(d_sym^2)
+    hi = log10_mem_cpgm(Dc, Cc)  # d^(2c) + l to leading order
+    lo = log10_mem_rcpgm(Dc, Cc)  # d_sym^2 + d_sym + l to leading order
     fig = plt.figure(figsize=(8.4, 6))
     ax = fig.add_subplot(111, projection="3d")
     _voxels(ax, X, Y, Z, Zc <= lo, PINK)
@@ -178,9 +206,9 @@ def fig_pgm_vs_kpgm_vs_rcpgm():
     _legend(
         fig,
         [
-            (PINK, r"$N < d_{\mathrm{sym}}^{2}$"),
-            (GREEN, r"$d_{\mathrm{sym}}^{2} < N < d^{\,2c}$"),
-            (BLUE, r"$N > d^{\,2c}$"),
+            (PINK, r"$N < N^{*}_{\mathrm{Rc}}$"),
+            (GREEN, r"$N^{*}_{\mathrm{Rc}} < N < N^{*}_{\mathrm{c}}$"),
+            (BLUE, r"$N > N^{*}_{\mathrm{c}}$"),
         ],
         fontsize=10.5,
     )
