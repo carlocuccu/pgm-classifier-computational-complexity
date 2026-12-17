@@ -159,6 +159,70 @@ def dense_features_crossover_table(rows, thresholds_by_c):
     return out
 
 
+def fixed_cost_crossover_table(rows, thresholds_by_c):
+    """Training-time crossover of the dense k-PGM and the k-PGM with explicit
+    features, once the part of the latter's fit that does not depend on N is
+    set aside. An estimate, not a measurement.
+
+    The fit of the k-PGM with explicit features begins by building the
+    d_sym-dimensional feature map, at a cost that does not grow with N; the
+    cost model counts only the terms in N. That part is approximated by the
+    excess of its training time over that of the dense k-PGM at the smallest N
+    of the sweep, where the N-dependent work of both is negligible, and
+    subtracted from every training time of the k-PGM with explicit features.
+    The crossover of the two series is then located as in
+    ``empirical_crossover`` and divided by d_sym, the threshold of the cost
+    model. At small d_sym the two series start equal and the dense k-PGM is
+    the costlier from the second size on, so the estimate falls before the
+    grid and says nothing.
+    """
+    out = []
+    for c in sorted(thresholds_by_c):
+        thr = thresholds_by_c[c]
+        cells = [r for r in rows if int(float(r["c"])) == c]
+        k = sorted((r for r in cells if r["method"] == "kpgm"), key=_n)
+        f = sorted((r for r in cells if r["method"] == "kpgm_features"), key=_n)
+        if not k or not f:
+            continue
+        N = [_n(x) for x in k]
+        tk = [float(x["fit_mean"]) for x in k]
+        tf = [float(x["fit_mean"]) for x in f]
+        fixed = tf[0] - tk[0]
+        emp, status = empirical_crossover(
+            N,
+            tk,
+            [t - fixed for t in tf],
+            below=DENSE_FEATURES_BELOW,
+            above=DENSE_FEATURES_ABOVE,
+        )
+        ds = thr["dsym"]
+        out.append(
+            {
+                "c": c,
+                "dsym": ds,
+                "fixed": fixed,
+                "empirical": emp,
+                "status": status,
+                "ratio": emp / ds if emp is not None else None,
+            }
+        )
+    return out
+
+
+def format_fixed_cost_table(records) -> str:
+    lines = [
+        f"{'c':>2} {'d_sym':>5}{'fixed part (s)':>16}{'N*':>10}{'N*/d_sym':>10}  note"
+    ]
+    for rec in records:
+        emp = f"{rec['empirical']:.0f}" if rec["empirical"] is not None else "-"
+        ratio = f"{rec['ratio']:.2f}" if rec["ratio"] is not None else "-"
+        note = "" if rec["status"] == CROSSED else rec["status"]
+        lines.append(
+            f"{rec['c']:>2} {rec['dsym']:>5}{rec['fixed']:>16.4g}{emp:>10}{ratio:>10}  {note}"
+        )
+    return "\n".join(lines)
+
+
 def summary_records(dataset, d_raw, l, tables):
     """The crossover tables of one dataset, flattened for the summary of a
     sweep over several datasets. ``d_raw`` is the number of features, before

@@ -1,0 +1,9 @@
+c,dsym,quantity,theoretical,empirical,status,ratio
+2,153,training time,153.0,480.3077161432698,crossed,3.1392661185834627
+2,153,training memory (peak RSS),153.0,499.99999999999983,crossed,3.2679738562091494
+2,153,prediction time,3733.2,1660.5518096086757,crossed,0.4448065492362252
+2,153,stored model,3717.9,3654.276699299505,crossed,0.9828873017831316
+3,969,training time,969.0,1985.611465003881,crossed,2.049134638806895
+3,969,training memory (peak RSS),969.0,4848.549777797338,crossed,5.003663341380122
+3,969,prediction time,24584.976645435243,12106.309626803533,crossed,0.4924271355389448
+3,969,stored model,24567.489384288747,,beyond the grid (dense k-PGM cheaper than the explicit features at the largest N),

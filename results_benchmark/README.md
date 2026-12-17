@@ -9,13 +9,20 @@ deposited with the code, and this is where they are.
 
 | file | content |
 |---|---|
-| `componentA.csv` | per-dataset training time, prediction time, model bytes, peak RSS and accuracy, for the k-PGM and the Rc-PGM, at the copy numbers of Table 7 (Table 8) |
-| `componentA_meta.json` | environment of the run, the file the copy numbers were read from, per-dataset thresholds, argmax agreement of the equivalence check |
-| `componentB.csv` | the same quantities along the Skin Segmentation sweep, `N = 25 … 8000`, at `c = 2 … 7`, for the dense k-PGM, the k-PGM from explicit features and the Rc-PGM |
-| `componentB_meta.json` | environment, the copy numbers, the thresholds of each `c` with the rank retained at the largest `N`, the sweep grid and the test-set size |
-| `componentB_crossovers.csv` | for each `c` and quantity, the threshold, the empirical crossover of the dense k-PGM and the Rc-PGM, and their ratio |
-| `componentB_crossover_c{c}.png`, `.pdf` | one figure per copy number, as written by the harness |
-| `componentB_crossover_all.png`, `.pdf` | every copy number on one page, one row per `c`; drawn by `pgm bench replot --combined` from `componentB.csv`, not by the harness |
+| `componentA.csv` | per-dataset training time, prediction time, model bytes, peak RSS and accuracy, for the dense k-PGM, the k-PGM from explicit features and the Rc-PGM, at the copy numbers of Table 7 (Table 8) |
+| `componentA_meta.json` | environment of the run, the file the copy numbers were read from, per-dataset thresholds, argmax agreement of the equivalence check (`argmax_agreement`: dense k-PGM and Rc-PGM; `argmax_agreement_features`: dense k-PGM and k-PGM from explicit features) |
+| `componentB/<dataset>/componentB.csv` | the same quantities along the sweep over `N`, for the three realizations, at the copy numbers of `config.SWEEPS`: Skin Segmentation (`c = 2 … 7`, `N = 25 … 8000`), MAGIC Gamma Telescope (`c = 2, 3, 4`), Pendigits and Letter Recognition (`c = 2, 3`), the last three up to `N = 16000` or the samples available |
+| `componentB/<dataset>/componentB_meta.json` | environment, number of features and classes, the copy numbers, the thresholds of each `c` at the largest `N` with the rank retained there, the rank at every `N`, the sweep grid, the pool of training samples and the test-set size |
+| `componentB/<dataset>/componentB_crossovers.csv` | for each `c` and quantity, the threshold, the empirical crossover of the dense k-PGM and the Rc-PGM, and their ratio; for the training memory, also the threshold of the per-class peak (`theoretical_class`) |
+| `componentB/<dataset>/componentB_crossovers_dense_features.csv` | the same for the dense k-PGM and the k-PGM from explicit features |
+| `componentB/<dataset>/componentB_crossovers_features.csv` | the empirical crossover of the k-PGM from explicit features and the Rc-PGM, which has no threshold |
+| `componentB/<dataset>/componentB_crossover_c{c}.png`, `.pdf` | one figure per copy number, as written by the harness |
+| `componentB/componentB_summary.csv` | the three tables of every dataset in one file |
+
+The sizes of a sweep are those of the grid up to rounding: each class gets its
+share of `N`, rounded and at least one, so on Pendigits and Letter Recognition
+a size may differ from the grid point by a few samples. The size actually used
+is the one recorded.
 
 ## The other two directories
 
@@ -30,29 +37,48 @@ deposited with the code, and this is where they are.
 
 ## Provenance
 
-All the files were produced on 2026-11-04 by the code at tag `v1.1.0-rc1`
-(commit `881e4c597f6d121202363ae0dbfd4611b4f21952`), on the machine described in
+Components A and B were run on 2026-12-14 and 2026-12-15 by the code at tag
+`v1.2.0-rc1` (commit `d63f6f4`), on the machine described in
 `docs/environment.md`, in the locked environment, with one BLAS thread and the
 truncation threshold `BASE_TOL = 1e-10` on the spectrum of `σ`:
+
+```bash
+pgm bench b --reps 3
+pgm bench a --reps 5 --mem-limit-gb 500
+```
+
+Component B was run one dataset at a time (`--sweep-datasets`); the
+summary is rebuilt from every dataset directory present, so it is the same as
+that of a single invocation. No configuration was skipped.
+
+After these runs, the count of the training memory of the Rc-PGM with all
+densities formed at once was extended to the reduced vectors they are formed
+from. That changes one threshold, `tr_mem_thr`, and nothing that was measured.
+It was recomputed with the new code in `componentA_meta.json` and in every
+`componentB_meta.json`, and with it the threshold and the ratio of the
+training memory in `componentB_crossovers.csv` and in the summary; every other
+threshold is reproduced by the code as it is. `tests/test_deposited_results.py`
+recomputes all of them, and every crossover table, from the files.
+
+`results_selection/` and `results_diagnostics/` were produced on 2026-11-04 by
+the code at tag `v1.1.0-rc1` (commit
+`881e4c597f6d121202363ae0dbfd4611b4f21952`), in the same environment:
 
 ```bash
 pgm diag povm --mem-limit-gb 500
 pgm select
 pgm paper tables > results_selection/tables.tex
-pgm bench b --reps 3
-pgm bench a --reps 5 --mem-limit-gb 500
 ```
 
-No configuration was skipped. The release `v1.1.0` changes no code that these
-runs exercised. Besides depositing them, it makes the estimate behind
-`--mem-limit-gb` follow the per-class peak of the Rc-PGM, which the runs
-measured, adds the one-page figure of Component B with every copy number
-(`pgm bench replot --combined`), and adds `figures/make_figures.py`, which draws
-Figures 1–3.
+Run again from `v1.2.0-rc1`, they give the same files, apart from the
+environment recorded in the `*_meta.json`. The threshold `tr_mem_thr` in
+`selection.csv` and `selection_sweep.csv` was recomputed in the same way as
+above; no advantage flag changes.
 
-The runs of v1.0.x (threshold `1e-6` on the spectrum of `G^c`, copy numbers
-chosen on the test set) are reproducible from tag `v1.0.1` and from its Zenodo
-archive.
+The runs of v1.1.0 (Component B on Skin Segmentation only, Component A without
+the k-PGM from explicit features) are reproducible from tag `v1.1.0` and from
+its Zenodo archive; those of v1.0.x (threshold `1e-6` on the spectrum of `G^c`,
+copy numbers chosen on the test set) from tag `v1.0.1`.
 
 ## Regenerating them
 
@@ -77,3 +103,10 @@ exactly. The peak RSS is a delta over each phase, so at small sizes it is
 dominated by memory the allocator reuses within the process; at large sizes it
 follows `4 N² · 8` bytes for the dense k-PGM and `max_j #k_j · d_sym² · 8` bytes
 for the Rc-PGM.
+
+Besides the crossovers, `pgm paper numbers` prints for every dataset an
+estimate of the training-time crossover of the dense k-PGM and the k-PGM from
+explicit features with the part of the latter's fit that does not depend on
+`N` set aside. That part is taken as the excess of its training time over that
+of the dense k-PGM at the smallest `N`; the result is an estimate, not a
+measurement, and at small `d_sym` it falls before the grid.

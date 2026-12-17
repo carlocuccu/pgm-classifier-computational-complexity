@@ -17,9 +17,11 @@ import json
 
 import pytest
 
-SKIN_COPIES = [2, 3, 4, 5, 6, 7]
-SKIN_GRID = [25, 50, 100, 250, 500, 1000, 1750, 3000, 5000, 8000]
+DATASETS = ["skin", "magic", "pendigits", "letter"]
+METHODS = ["kpgm", "kpgm_features", "rcpgm"]
 TABLE8 = ["balance-scale", "haberman", "iris", "led7", "ecoli", "car"]
+PAIRS = 3
+QUANTITIES = 4
 
 
 def _rows(path):
@@ -30,17 +32,18 @@ def _rows(path):
 @pytest.fixture(scope="module")
 def results(repo_root):
     bench = repo_root / "results_benchmark"
-    if not (bench / "componentB.csv").exists():
+    if not (bench / "componentB" / "componentB_summary.csv").exists():
         pytest.skip("no deposited run in results_benchmark/")
+    from pgm_complexity.paper import load_b_runs
+
     selection = repo_root / "results_selection"
     diagnostics = repo_root / "results_diagnostics"
     return {
         "dir": bench,
         "a": _rows(bench / "componentA.csv"),
-        "b": _rows(bench / "componentB.csv"),
-        "crossovers": _rows(bench / "componentB_crossovers.csv"),
         "a_meta": json.loads((bench / "componentA_meta.json").read_text()),
-        "b_meta": json.loads((bench / "componentB_meta.json").read_text()),
+        "b_runs": load_b_runs(bench),
+        "summary": _rows(bench / "componentB" / "componentB_summary.csv"),
         "selection": _rows(selection / "selection.csv"),
         "sweep": _rows(selection / "selection_sweep.csv"),
         "s_meta": json.loads((selection / "selection_meta.json").read_text()),
@@ -58,6 +61,12 @@ def by_method(rows, method, c=None):
     if c is not None:
         out = [r for r in out if int(float(r["c"])) == c]
     return sorted(out, key=_n)
+
+
+def _cases():
+    from pgm_complexity.config import SWEEPS
+
+    return [(name, c) for name in DATASETS for c in SWEEPS[name]["copies"]]
 
 
 # --------------------------------------------------------------------------
@@ -123,97 +132,198 @@ def test_component_a_ran_at_the_selected_copy_numbers(results):
 
 
 def test_component_a_classifiers_agree(results):
-    k = by_method(results["a"], "kpgm")
-    r = by_method(results["a"], "rcpgm")
-    assert [x["dataset"] for x in k] == [x["dataset"] for x in r]
-    for a, b in zip(k, r, strict=True):
-        assert a["accuracy"] == b["accuracy"], a["dataset"]
+    """The three realizations of the k-PGM are one classifier: the same test
+    labels, hence the same accuracy, on every dataset of Table 8."""
+    groups = [by_method(results["a"], m) for m in METHODS]
+    names = [x["dataset"] for x in groups[0]]
+    assert all([x["dataset"] for x in g] == names for g in groups)
+    for cells in zip(*groups, strict=True):
+        assert len({x["accuracy"] for x in cells}) == 1, cells[0]["dataset"]
     for m in results["a_meta"]["meta"]:
         assert m["argmax_agreement"] == 1.0, m["dataset"]
+        assert m["argmax_agreement_features"] == 1.0, m["dataset"]
 
 
-# --------------------------------------------------------------------------
-# Component B (Figure 4 and the crossover table)
-# --------------------------------------------------------------------------
-def test_component_b_swept_the_recorded_grid(results):
-    meta = results["b_meta"]
-    assert meta["copies"] == SKIN_COPIES
-    assert meta["grid"] == SKIN_GRID
-    assert meta["test_size"] == 2000
-    assert meta["methods"] == ["kpgm", "kpgm_features", "rcpgm"]
-    for method in meta["methods"]:
-        for c in SKIN_COPIES:
-            assert [_n(r) for r in by_method(results["b"], method, c)] == SKIN_GRID
-
-
-def test_component_b_thresholds_match_the_recorded_configuration(results, harness):
-    meta = results["b_meta"]
-    for c in SKIN_COPIES:
-        row = by_method(results["b"], "kpgm", c)[-1]
-        recorded = meta["thresholds"][str(c)]
+def test_component_a_thresholds_follow_from_the_code(results, harness):
+    meta = {m["dataset"]: m for m in results["a_meta"]["meta"]}
+    for row in by_method(results["a"], "kpgm"):
         recomputed = harness.thresholds(
             N=_n(row),
             d_raw=int(float(row["d"])),
-            c=c,
+            c=int(float(row["c"])),
             l=int(float(row["l"])),
-            r_g=meta["ranks"][str(c)][str(_n(row))],
         )
-        for key in ("dsym", "tr_time_thr", "tr_mem_thr", "pred_thr"):
-            assert recomputed[key] == pytest.approx(recorded[key]), (c, key)
+        recorded = meta[row["dataset"]]
+        for key in ("dsym", "tr_time_thr", "tr_mem_thr", "pred_thr", "model_thr"):
+            assert recomputed[key] == pytest.approx(recorded[key]), (
+                row["dataset"],
+                key,
+            )
+        for key in ("feat_tr_thr", "feat_pred_thr", "feat_model_thr"):
+            assert recomputed[key] == pytest.approx(recorded[key]), (
+                row["dataset"],
+                key,
+            )
+
+
+# --------------------------------------------------------------------------
+# Component B (the crossover figures and tables, one directory per dataset)
+# --------------------------------------------------------------------------
+def test_component_b_swept_every_dataset_of_the_configuration(results):
+    from pgm_complexity.sweep import settings
+
+    assert list(results["b_runs"]) == DATASETS
+    for name, (b, meta) in results["b_runs"].items():
+        conf = settings(name, pool=meta["pool"])
+        assert meta["dataset"] == name
+        assert meta["copies"] == conf["copies"], name
+        assert meta["grid"] == conf["grid"], name
+        assert meta["test_size"] == 2000, name
+        assert meta["methods"] == METHODS, name
+        for c in meta["copies"]:
+            # The subsets are stratified: each class gets its share of N,
+            # rounded and at least one, so a size may differ from the grid
+            # point by up to l; the three realizations see the same subset.
+            sizes = [[_n(r) for r in by_method(b, m, c)] for m in METHODS]
+            assert sizes[0] == sizes[1] == sizes[2], (name, c)
+            assert len(sizes[0]) == len(meta["grid"]), (name, c)
+            for n, point in zip(sizes[0], meta["grid"], strict=True):
+                assert abs(n - point) <= meta["l"], (name, c, n, point)
+
+
+@pytest.mark.parametrize(("name", "c"), _cases())
+def test_component_b_thresholds_follow_from_the_code(results, harness, name, c):
+    """The thresholds recorded beside the run are those the code computes at
+    the largest N, with the rank retained there and the fraction of the
+    largest class of that training set (recorded as tr_mem_thr_class)."""
+    b, meta = results["b_runs"][name]
+    row = by_method(b, "kpgm", c)[-1]
+    recorded = meta["thresholds"][str(c)]
+    recomputed = harness.thresholds(
+        N=_n(row),
+        d_raw=meta["d_raw"],
+        c=c,
+        l=meta["l"],
+        r_g=meta["ranks"][str(c)][str(_n(row))],
+    )
+    for key in (
+        "dsym",
+        "tr_time_thr",
+        "tr_mem_thr",
+        "pred_thr",
+        "model_thr",
+        "feat_tr_thr",
+        "feat_pred_thr",
+        "feat_model_thr",
+    ):
+        assert recomputed[key] == pytest.approx(recorded[key]), (name, c, key)
+    assert recorded["tr_mem_thr_class"] <= recorded["tr_mem_thr"] + 1e-9
 
 
 def test_the_classifiers_agree_where_n_exceeds_dsym(results, harness):
     """The three realizations are one classifier. Where N < d_sym the spectrum
     has eigenvalues at the threshold and a few test labels may differ; the
-    deposited run has two such cells (N = 25 at c = 6 and 7)."""
+    deposited runs have two such cells, both on Skin Segmentation (N = 25 at
+    c = 6 and 7)."""
     differing = []
-    for c in SKIN_COPIES:
-        ds = harness.dsym_of(3, c)
-        for n in SKIN_GRID:
-            acc = {
-                r["accuracy"]
-                for r in results["b"]
-                if int(float(r["c"])) == c and _n(r) == n
-            }
-            if len(acc) > 1:
-                differing.append((c, n))
-                assert n < ds, (c, n)
-    assert differing == [(6, 25), (7, 25)]
+    for name, (b, meta) in results["b_runs"].items():
+        for c in meta["copies"]:
+            ds = harness.dsym_of(meta["d_raw"], c)
+            for n in meta["grid"]:
+                acc = {
+                    r["accuracy"] for r in b if int(float(r["c"])) == c and _n(r) == n
+                }
+                if len(acc) > 1:
+                    differing.append((name, c, n))
+                    assert n < ds, (name, c, n)
+    assert differing == [("skin", 6, 25), ("skin", 7, 25)]
 
 
-def test_the_crossover_table_follows_from_the_measurements(results):
-    from pgm_complexity.crossovers import crossover_table
+@pytest.mark.parametrize("name", DATASETS)
+def test_the_crossover_tables_follow_from_the_measurements(results, name):
+    from pgm_complexity.crossovers import (
+        crossover_table,
+        dense_features_crossover_table,
+        features_crossover_table,
+    )
+    from pgm_complexity.paper import _thresholds_by_c
 
-    infos = {int(c): v for c, v in results["b_meta"]["thresholds"].items()}
-    table = crossover_table(results["b"], infos)
-    deposited = results["crossovers"]
-    assert len(table) == len(deposited) == 4 * len(SKIN_COPIES)
-    for new, old in zip(table, deposited, strict=True):
-        assert str(new["c"]) == old["c"] and new["quantity"] == old["quantity"]
+    b, meta = results["b_runs"][name]
+    infos = _thresholds_by_c(b, meta)
+    where = results["dir"] / "componentB" / name
+    for table, filename in (
+        (crossover_table(b, infos), "componentB_crossovers.csv"),
+        (
+            dense_features_crossover_table(b, infos),
+            "componentB_crossovers_dense_features.csv",
+        ),
+        (features_crossover_table(b), "componentB_crossovers_features.csv"),
+    ):
+        deposited = _rows(where / filename)
+        assert len(table) == len(deposited) == QUANTITIES * len(meta["copies"])
+        for new, old in zip(table, deposited, strict=True):
+            assert str(new["c"]) == old["c"] and new["quantity"] == old["quantity"]
+            assert new["status"] == old["status"], (filename, new["c"])
+            if new["empirical"] is not None:
+                assert new["empirical"] == pytest.approx(float(old["empirical"]))
+
+
+def test_the_summary_follows_from_the_measurements(results):
+    from pgm_complexity.paper import b_summary
+
+    summary = b_summary(results["b_runs"])
+    deposited = results["summary"]
+    cases = len(_cases())
+    assert len(summary) == len(deposited) == PAIRS * QUANTITIES * cases
+    for new, old in zip(summary, deposited, strict=True):
+        assert (new["dataset"], str(new["c"]), new["pair"], new["quantity"]) == (
+            old["dataset"],
+            old["c"],
+            old["pair"],
+            old["quantity"],
+        )
         assert new["status"] == old["status"]
         if new["empirical"] is not None:
             assert new["empirical"] == pytest.approx(float(old["empirical"]))
 
 
-@pytest.mark.parametrize("c", SKIN_COPIES)
-def test_the_rcpgm_model_is_the_same_size_at_every_n(results, c):
-    """Its stored model depends on d_sym and l, not on N."""
-    sizes = {int(r["model_bytes"]) for r in by_method(results["b"], "rcpgm", c)}
+@pytest.mark.parametrize(("name", "c"), _cases())
+def test_the_rcpgm_model_is_the_same_size_at_every_n(results, name, c):
+    """Its stored model is the l densities of size d_sym x d_sym, whatever N."""
+    b, meta = results["b_runs"][name]
+    sizes = {int(r["model_bytes"]) for r in by_method(b, "rcpgm", c)}
     assert len(sizes) == 1
+    ds = meta["thresholds"][str(c)]["dsym"]
+    floats = sizes.pop() / 8
+    assert meta["l"] * ds * ds <= floats <= meta["l"] * ds * (ds + 2)
 
 
-@pytest.mark.parametrize("c", SKIN_COPIES)
-def test_the_kpgm_model_grows_with_n(results, c):
-    for method in ("kpgm", "kpgm_features"):
-        sizes = [int(r["model_bytes"]) for r in by_method(results["b"], method, c)]
-        assert sizes == sorted(sizes)
-        assert sizes[-1] > 100 * sizes[0]
+@pytest.mark.parametrize(("name", "c"), _cases())
+def test_the_feature_model_is_set_by_the_retained_rank(results, name, c):
+    """The k-PGM with explicit features stores a d_sym x r basis and l
+    matrices r x r; it grows with N only through the rank r <= d_sym."""
+    b, meta = results["b_runs"][name]
+    ds, l = meta["thresholds"][str(c)]["dsym"], meta["l"]
+    for row in by_method(b, "kpgm_features", c):
+        r = meta["ranks"][str(c)][str(_n(row))]
+        assert r <= min(_n(row), ds)
+        floats = int(row["model_bytes"]) / 8
+        assert ds * r + l * r * r <= floats <= ds * r + l * r * r + 2 * (ds + r) + l
 
 
-@pytest.mark.parametrize("c", SKIN_COPIES)
-def test_the_figure_is_deposited_next_to_the_numbers(results, c):
+@pytest.mark.parametrize(("name", "c"), _cases())
+def test_the_dense_kpgm_model_grows_with_n(results, name, c):
+    b, _ = results["b_runs"][name]
+    sizes = [int(r["model_bytes"]) for r in by_method(b, "kpgm", c)]
+    assert sizes == sorted(sizes)
+    assert sizes[-1] > 100 * sizes[0]
+
+
+@pytest.mark.parametrize(("name", "c"), _cases())
+def test_the_figure_is_deposited_next_to_the_numbers(results, name, c):
+    where = results["dir"] / "componentB" / name
     for ext in ("png", "pdf"):
-        assert (results["dir"] / f"componentB_crossover_c{c}.{ext}").exists()
+        assert (where / f"componentB_crossover_c{c}.{ext}").exists()
 
 
 # --------------------------------------------------------------------------
@@ -231,17 +341,24 @@ def test_the_measurement_is_complete_and_positive(results):
 # --------------------------------------------------------------------------
 # The protocol the runs declare
 # --------------------------------------------------------------------------
-@pytest.mark.parametrize("which", ["a_meta", "b_meta", "s_meta", "p_meta"])
-def test_the_run_declares_the_measurement_protocol(results, which, harness):
-    env = results[which]["env"]
-    assert env["threads"] == 1, "the reported timings are single-threaded"
-    assert env["base_tol"] == harness.BASE_TOL
-    assert "harmonize_tol" not in env
-    assert env["torch"] is not None, "a deposited run must have run the estimators"
+def _envs(results):
+    yield "a_meta", results["a_meta"]["env"]
+    for name, (_, meta) in results["b_runs"].items():
+        yield name, meta["env"]
+    yield "s_meta", results["s_meta"]["env"]
+    yield "p_meta", results["p_meta"]["env"]
+
+
+def test_the_runs_declare_the_measurement_protocol(results, harness):
+    for which, env in _envs(results):
+        assert env["threads"] == 1, which
+        assert env["base_tol"] == harness.BASE_TOL, which
+        assert "harmonize_tol" not in env, which
+        assert env["torch"] is not None, which
 
 
 def test_no_deposited_file_records_the_machine_path(results):
     for directory in ("results_benchmark", "results_selection", "results_diagnostics"):
-        for path in (results["dir"].parent / directory).iterdir():
+        for path in (results["dir"].parent / directory).rglob("*"):
             if path.suffix in (".json", ".csv", ".tex"):
                 assert "/home/" not in path.read_text(), path

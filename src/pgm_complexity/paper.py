@@ -240,8 +240,10 @@ def _component_b_dataset(name, b, b_meta) -> None:
         crossover_table,
         dense_features_crossover_table,
         features_crossover_table,
+        fixed_cost_crossover_table,
         format_dense_features_table,
         format_features_table,
+        format_fixed_cost_table,
         format_table,
     )
 
@@ -287,6 +289,11 @@ def _component_b_dataset(name, b, b_meta) -> None:
     print("(N at which the dense k-PGM becomes, and stays, the more expensive),")
     print("against the thresholds:")
     print(format_dense_features_table(dense_features_crossover_table(b, infos)))
+
+    print("\nThe same training-time crossover once the part of the fit of the")
+    print("explicit features that does not depend on N is set aside (estimate:")
+    print("that part is taken as its excess over the dense k-PGM at the smallest N):")
+    print(format_fixed_cost_table(fixed_cost_crossover_table(b, infos)))
 
     print("\nCrossovers of the k-PGM with explicit features and the Rc-PGM (N at")
     print("which the former becomes, and stays, the more expensive; no threshold:")

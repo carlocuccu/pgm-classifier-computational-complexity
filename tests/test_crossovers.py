@@ -28,6 +28,7 @@ from pgm_complexity.crossovers import (
     dense_features_crossover_table,
     empirical_crossover,
     features_crossover_table,
+    fixed_cost_crossover_table,
     format_summary,
     summary_records,
 )
@@ -155,6 +156,38 @@ def test_dense_features_table_sets_the_crossover_against_its_threshold():
     # A run without feat_* thresholds (up to v1.1.0) still gives the crossover.
     old = dense_features_crossover_table(rows, {2: {"dsym": 20}})
     assert old[0]["theoretical"] is None and old[0]["empirical"] is not None
+
+
+def test_fixed_cost_estimate_sets_aside_the_part_independent_of_n():
+    """The k-PGM with explicit features costs 0.05 s more than the dense k-PGM
+    at the smallest N, then grows as 1e-4 N against 1e-6 N^2. Setting the
+    excess aside leaves 1e-4 (N - 9) + 1e-6 * 9, equal to the dense cost at
+    N = 10 and N = 90; the crossover moves from about 280 to 90."""
+    grid = [10, 20, 40, 60, 80, 100, 150, 200, 400, 800, 1600]
+    rows = []
+    for n in grid:
+        rows.append(_row("kpgm", n, 2, fit_mean=1e-6 * n * n))
+        rows.append(_row("kpgm_features", n, 2, fit_mean=0.05 + 1e-4 * n))
+    thr = {2: {"dsym": 100}}
+    raw, _ = empirical_crossover(
+        grid, [1e-6 * n * n for n in grid], [0.05 + 1e-4 * n for n in grid]
+    )
+    (est,) = fixed_cost_crossover_table(rows, thr)
+    assert raw > 250
+    assert est["fixed"] == pytest.approx(0.05 + 1e-3 - 1e-4)
+    assert est["status"] == CROSSED
+    assert est["empirical"] == pytest.approx(90, rel=0.02)
+    assert est["ratio"] == pytest.approx(est["empirical"] / 100)
+
+
+def test_fixed_cost_estimate_says_nothing_where_the_dense_kpgm_leads_at_once():
+    grid = [10, 20, 40, 80]
+    rows = []
+    for n in grid:
+        rows.append(_row("kpgm", n, 2, fit_mean=1e-3 * n * n))
+        rows.append(_row("kpgm_features", n, 2, fit_mean=0.05 + 1e-4 * n))
+    (est,) = fixed_cost_crossover_table(rows, {2: {"dsym": 5}})
+    assert est["status"] == DENSE_FEATURES_BELOW and est["ratio"] is None
 
 
 def test_summary_gathers_the_three_pairs_of_every_dataset():

@@ -1,0 +1,13 @@
+c,dsym,quantity,empirical,status
+2,66,training time,,beyond the grid (k-PGM with explicit features cheaper at the largest N)
+2,66,training memory (peak RSS),,beyond the grid (k-PGM with explicit features cheaper at the largest N)
+2,66,prediction time,43.63853792799062,crossed
+2,66,stored model,96.6527992253793,crossed
+3,286,training time,,beyond the grid (k-PGM with explicit features cheaper at the largest N)
+3,286,training memory (peak RSS),,beyond the grid (k-PGM with explicit features cheaper at the largest N)
+3,286,prediction time,,beyond the grid (k-PGM with explicit features cheaper at the largest N)
+3,286,stored model,,beyond the grid (k-PGM with explicit features cheaper at the largest N)
+4,1001,training time,,beyond the grid (k-PGM with explicit features cheaper at the largest N)
+4,1001,training memory (peak RSS),,beyond the grid (k-PGM with explicit features cheaper at the largest N)
+4,1001,prediction time,,beyond the grid (k-PGM with explicit features cheaper at the largest N)
+4,1001,stored model,,beyond the grid (k-PGM with explicit features cheaper at the largest N)
