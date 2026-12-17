@@ -28,13 +28,11 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
         'hels'. The value 'pgm' stands for "Pretty Good Measurement", 'hels' stands for 
         "Helstrom measurement" (applicable only for binary classification). Default set to 
         'pgm'. 
-    class_weight : str, default = None        
-        Weights associated with classes. This is the class weights assigned to the quantum 
-        centroids in the Pretty Good Measurement or Helstrom observable. Possible values: None,
-        'balanced'. If None given, all classes are supposed to have the same (normalized) weight. 
-        The 'balanced' mode uses the values of y to automatically adjust weights inversely proportional 
-        to class frequencies in the input data as n_samples / (n_classes * np.bincount(y)). Default set
-        to None.       
+    class_weight : str, default = None
+        Prior probabilities p_j of the classes, which weight the quantum centroids in the
+        Pretty Good Measurement or Helstrom observable. Possible values: None, 'balanced'.
+        None: empirical priors p_j = #k_j / N, the fraction of training samples in class j.
+        'balanced': uniform priors p_j = 1 / l. Default set to None.
     n_splits : int, default = 1
         The number of subset splits performed on the input dataset row-wise and on the number 
         of eigenvalues/eigenvectors of the Quantum Helstrom observable for optimal speed 

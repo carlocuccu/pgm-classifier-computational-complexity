@@ -10,7 +10,7 @@ deposited with the code, and this is where they are.
 | file | content |
 |---|---|
 | `componentA.csv` | per-dataset training time, prediction time, model bytes, peak RSS and accuracy, for the dense k-PGM, the k-PGM from explicit features and the Rc-PGM, at the copy numbers of Table 7 (Table 8) |
-| `componentA_meta.json` | environment of the run, the file the copy numbers were read from, per-dataset thresholds, argmax agreement of the equivalence check (`argmax_agreement`: dense k-PGM and Rc-PGM; `argmax_agreement_features`: dense k-PGM and k-PGM from explicit features) |
+| `componentA_meta.json` | environment of the run, the file the copy numbers were read from, per-dataset thresholds with the rank retained by the fit (`rank`, the `r_{G^c}` of Table 7), argmax agreement of the equivalence check (`argmax_agreement`: dense k-PGM and Rc-PGM; `argmax_agreement_features`: dense k-PGM and k-PGM from explicit features) |
 | `componentB/<dataset>/componentB.csv` | the same quantities along the sweep over `N`, for the three realizations, at the copy numbers of `config.SWEEPS`: Skin Segmentation (`c = 2 … 7`, `N = 25 … 8000`), MAGIC Gamma Telescope (`c = 2, 3, 4`), Pendigits and Letter Recognition (`c = 2, 3`), the last three up to `N = 16000` or the samples available |
 | `componentB/<dataset>/componentB_meta.json` | environment, number of features and classes, the copy numbers, the thresholds of each `c` at the largest `N` with the rank retained there, the rank at every `N`, the sweep grid, the pool of training samples and the test-set size |
 | `componentB/<dataset>/componentB_crossovers.csv` | for each `c` and quantity, the threshold, the empirical crossover of the dense k-PGM and the Rc-PGM, and their ratio; for the training memory, also the threshold of the per-class peak (`theoretical_class`) |
@@ -58,13 +58,21 @@ from. That changes one threshold, `tr_mem_thr`, and nothing that was measured.
 It was recomputed with the new code in `componentA_meta.json` and in every
 `componentB_meta.json`, and with it the threshold and the ratio of the
 training memory in `componentB_crossovers.csv` and in the summary; every other
-threshold is reproduced by the code as it is. `tests/test_deposited_results.py`
+threshold of Component B is reproduced by the code as it is. `tests/test_deposited_results.py`
 recomputes all of them, and every crossover table, from the files.
 
-The release `v1.2.0` differs from `v1.2.0-rc1` in that count and in the
-processing of the results: `pgm paper numbers` also prints the estimate
-described at the end of this note. The estimators and the benchmark harness
-are those that took the measurements.
+In `componentA_meta.json`, the thresholds of prediction time and stored model
+and the per-class training-memory threshold were computed by `v1.2.0-rc1`
+with the largest possible rank, `min(N, d_sym)`, and with the largest class
+taken as the whole training set. They were recomputed with the rank retained
+by the fit, which is that of Table 7, and with the fraction of the largest
+class, as Component B does; no measurement changes.
+
+The release `v1.2.0` differs from `v1.2.0-rc1` in the thresholds above, which
+Component A now computes after the fit, and in the processing of the results:
+`pgm paper numbers` also prints the estimate described at the end of this
+note. The estimators and the code that measures them are those that took the
+measurements.
 
 `results_selection/` and `results_diagnostics/` were produced on 2026-11-04 by
 the code at tag `v1.1.0-rc1` (commit

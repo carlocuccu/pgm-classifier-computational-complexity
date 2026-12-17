@@ -110,6 +110,8 @@ def component_A(args):
                 method, factories[method], c, Xtr, ytr, Xte, yte, name, args.reps
             )
             preds[method] = holder["yhat"]
+            if method == "kpgm":
+                rank = _rank(method, holder["est"])
             print(
                 f"  {method:13s} fit {cell.fit_mean * 1e3:9.2f} ± {cell.fit_std * 1e3:7.2f} ms | "
                 f"pred {cell.pred_mean * 1e3:8.2f} ± {cell.pred_std * 1e3:6.2f} ms | "
@@ -117,6 +119,13 @@ def component_A(args):
                 f"model {cell.model_bytes / 1e6:8.1f} MB | acc {cell.accuracy:.3f}"
             )
             rows.append(cell)
+
+        # Thresholds with the rank retained by the fit and the fraction of the
+        # largest class in the training set, as in Table 7 and Component B.
+        info = thresholds(
+            len(tr), X.shape[1], c, len(np.unique(y)),
+            r_g=rank, class_fraction=n_max / len(tr),
+        )  # fmt: skip
 
         # Rc-PGM preprocessing, timed standalone
         (tb, sb), (tm, sm) = rc_preprocessing_time(
@@ -158,6 +167,7 @@ def component_A(args):
                     **entry,
                     "rc_prep_basis_s": tb,
                     "rc_prep_map_s": tm,
+                    "rank": rank,
                     **info,
                 }
             )

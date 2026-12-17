@@ -145,15 +145,26 @@ def test_component_a_classifiers_agree(results):
 
 
 def test_component_a_thresholds_follow_from_the_code(results, harness):
+    """The thresholds recorded beside Component A are those the code computes
+    with the rank retained by the fit, which is the rank of Table 7 (same
+    split, same copy number), and the fraction of the largest class (recorded
+    as tr_mem_thr_class)."""
     meta = {m["dataset"]: m for m in results["a_meta"]["meta"]}
+    chosen = {r["dataset"]: r for r in results["selection"]}
     for row in by_method(results["a"], "kpgm"):
+        recorded = meta[row["dataset"]]
+        assert recorded["rank"] == int(chosen[row["dataset"]]["r_Gc"]), row["dataset"]
         recomputed = harness.thresholds(
             N=_n(row),
             d_raw=int(float(row["d"])),
             c=int(float(row["c"])),
             l=int(float(row["l"])),
+            r_g=recorded["rank"],
         )
-        recorded = meta[row["dataset"]]
+        assert recorded["pred_thr"] == pytest.approx(
+            float(chosen[row["dataset"]]["pred_thr"])
+        ), row["dataset"]
+        assert recorded["tr_mem_thr_class"] <= recorded["tr_mem_thr"] + 1e-9
         for key in ("dsym", "tr_time_thr", "tr_mem_thr", "pred_thr", "model_thr"):
             assert recomputed[key] == pytest.approx(recorded[key]), (
                 row["dataset"],
