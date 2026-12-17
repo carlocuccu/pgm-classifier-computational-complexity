@@ -17,6 +17,7 @@ deposited with the code, and this is where they are.
 | `componentB/<dataset>/componentB_crossovers_dense_features.csv` | the same for the dense k-PGM and the k-PGM from explicit features |
 | `componentB/<dataset>/componentB_crossovers_features.csv` | the empirical crossover of the k-PGM from explicit features and the Rc-PGM, which has no threshold |
 | `componentB/<dataset>/componentB_crossover_c{c}.png`, `.pdf` | one figure per copy number, as written by the harness |
+| `componentB/<dataset>/componentB_crossover_all.png`, `.pdf` | every copy number on one page, drawn from `componentB.csv` by `pgm bench replot --combined` (the figures of the appendix of the paper) |
 | `componentB/componentB_summary.csv` | the three tables of every dataset in one file |
 
 The sizes of a sweep are those of the grid up to rounding: each class gets its
