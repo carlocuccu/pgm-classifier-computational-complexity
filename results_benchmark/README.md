@@ -61,6 +61,11 @@ training memory in `componentB_crossovers.csv` and in the summary; every other
 threshold is reproduced by the code as it is. `tests/test_deposited_results.py`
 recomputes all of them, and every crossover table, from the files.
 
+The release `v1.2.0` differs from `v1.2.0-rc1` in that count and in the
+processing of the results: `pgm paper numbers` also prints the estimate
+described at the end of this note. The estimators and the benchmark harness
+are those that took the measurements.
+
 `results_selection/` and `results_diagnostics/` were produced on 2026-11-04 by
 the code at tag `v1.1.0-rc1` (commit
 `881e4c597f6d121202363ae0dbfd4611b4f21952`), in the same environment:
