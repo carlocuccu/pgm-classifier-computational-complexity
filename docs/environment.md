@@ -23,7 +23,7 @@ machine the runs deposited in `results_benchmark/`, `results_selection/` and
 | Python | 3.14.7 |
 | NumPy | 2.5.2 |
 | PyTorch | 2.13.0+cu130, `torch.float64`, CPU only |
-| other packages | as resolved in `uv.lock` at tag `v1.1.0-rc1`, installed with `uv sync --locked --group dev --extra estimators` |
+| other packages | as resolved in `uv.lock` at the tag of each run (below), installed with `uv sync --locked --group dev --extra estimators` |
 | BLAS backend | not recorded by the harness |
 
 The three versions in the table are the ones every run recorded. The rest of
@@ -35,15 +35,15 @@ recorded in `requirements-repro.txt` at tag `v1.0.1`.
 
 | item | value |
 |---|---|
-| code | tag `v1.1.0-rc1`, commit `881e4c597f6d121202363ae0dbfd4611b4f21952` |
+| code | Components A and B: tag `v1.2.0-rc1`, commit `d63f6f4`; `pgm select` and `pgm diag povm`: tag `v1.1.0-rc1`, commit `881e4c597f6d121202363ae0dbfd4611b4f21952` |
 | `--threads` | 1 (BLAS and OpenMP pinned before numpy and torch are imported) |
 | `pgm select` | stratified 5-fold CV on the training set, 10 repetitions, one-standard-error rule, `c = 1 … 9` |
 | `--reps`, Component A | 5 timed repetitions after one warm-up |
 | `--reps`, Component B | 3 timed repetitions after one warm-up |
-| `--sweep` / `--copies`, Component B | N ∈ {25, 50, 100, 250, 500, 1000, 1750, 3000, 5000, 8000}, c ∈ {2, …, 7}, test set 2000 |
+| `--sweep` / `--copies`, Component B | the grids and copy numbers of `config.SWEEPS` (`results_benchmark/README.md`), test set 2000; Component B run one dataset at a time (`--sweep-datasets`) |
 | `--seed` | 42 |
 | `--mem-limit-gb` | 500 (no configuration skipped) |
-| Date of the runs | 2026-11-04 |
+| Date of the runs | Components A and B: 2026-12-14 and 2026-12-15; `pgm select` and `pgm diag povm`: 2026-11-04 |
 | Truncation | `BASE_TOL = 1e-10` on the spectrum of `σ`, for the three estimators |
 
 ## Notes
