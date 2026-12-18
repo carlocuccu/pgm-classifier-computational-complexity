@@ -26,25 +26,26 @@ authors:
     email: c.cuccu7@studenti.unica.it
     affiliation: "Università degli Studi di Cagliari, Cagliari, Italy"
     orcid: "https://orcid.org/0000-0002-4519-1854"
-  - family-names: Sergioli
-    given-names: Giuseppe
-    email: giuseppe.sergioli@gmail.com
+  - family-names: Era
+    given-names: Riccardo
+    email: r.era@studenti.unica.it
     affiliation: "Università degli Studi di Cagliari, Cagliari, Italy"
-    orcid: "https://orcid.org/0000-0002-3650-5858"
+    orcid: "https://orcid.org/0009-0004-9653-6690"
   - family-names: Giuntini
     given-names: Roberto
     email: giuntini@unica.it
     affiliation: "Università degli Studi di Cagliari, Cagliari, Italy; Institute for Advanced Study (IAS), Technische Universität München, München, Germany"
     orcid: "https://orcid.org/0000-0003-2078-0297"
   - family-names: Granda Arango
-    given-names: "Andrés Camillo"
+    given-names: "Andrés Camilo"
     email: a.grandaarango@gmail.com
     affiliation: "Università degli Studi di Cagliari, Cagliari, Italy"
-  - family-names: Era
-    given-names: Riccardo
-    email: r.era@studenti.unica.it
+    orcid: "https://orcid.org/0000-0002-5255-2507"
+  - family-names: Sergioli
+    given-names: Giuseppe
+    email: giuseppe.sergioli@gmail.com
     affiliation: "Università degli Studi di Cagliari, Cagliari, Italy"
-    orcid: "https://orcid.org/0009-0004-9653-6690"
+    orcid: "https://orcid.org/0000-0002-3650-5858"
 preferred-citation:
   type: article
   title: "Computational Complexity Analysis of Quantum-Inspired Pretty Good Measurement Classifiers"
@@ -54,18 +55,15 @@ preferred-citation:
     - family-names: Cuccu
       given-names: Carlo
       affiliation: "Università degli Studi di Cagliari, Cagliari, Italy"
-    - family-names: Sergioli
-      given-names: Giuseppe
+    - family-names: Era
+      given-names: Riccardo
       affiliation: "Università degli Studi di Cagliari, Cagliari, Italy"
     - family-names: Giuntini
       given-names: Roberto
       affiliation: "Università degli Studi di Cagliari, Cagliari, Italy"
     - family-names: Granda Arango
-      given-names: "Andrés Camillo"
+      given-names: "Andrés Camilo"
       affiliation: "Università degli Studi di Cagliari, Cagliari, Italy"
-    - family-names: Era
-      given-names: Riccardo
+    - family-names: Sergioli
+      given-names: Giuseppe
       affiliation: "Università degli Studi di Cagliari, Cagliari, Italy"
-# TODO before publication:
-#   * add `doi:` for the archived release (Zenodo) and for the article
-#   * fill in volume / pages / article number once the paper is assigned them
