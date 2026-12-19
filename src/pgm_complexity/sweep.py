@@ -86,7 +86,7 @@ def componentB_dirs(results: Path) -> dict[str, Path]:
 # of realizations, the quantity and the key of `thresholds()`.
 PLAN_ROWS = (
     ("dense k-PGM / Rc-PGM", "training time", "tr_time_thr"),
-    ("dense k-PGM / Rc-PGM", "training memory (per class)", "tr_mem_thr_class"),
+    ("dense k-PGM / Rc-PGM", "training memory (implementation)", "tr_mem_thr_impl"),
     ("dense k-PGM / Rc-PGM", "prediction time", "pred_thr"),
     ("dense k-PGM / Rc-PGM", "stored model", "model_thr"),
     ("dense k-PGM / explicit features", "training time and memory", "feat_tr_thr"),
@@ -109,8 +109,8 @@ def plan_records(name: str, copies=None, nmax=None, sweep=None, class_fraction=N
 
     The thresholds are evaluated at the largest N of the grid with the
     largest possible rank, min(N, d_sym); ``class_fraction`` is the share of
-    the largest class (default 1, an upper bound), which enters the per-class
-    memory threshold and the estimated peak of the Rc-PGM.
+    the largest class (default 1, an upper bound), which enters the estimated
+    peak of the Rc-PGM through the copy of that class.
     """
     from pgm_complexity.thresholds import dsym_of, rcpgm_fit_peak_bytes, thresholds
 
@@ -121,7 +121,7 @@ def plan_records(name: str, copies=None, nmax=None, sweep=None, class_fraction=N
     out = []
     for c in conf["copies"]:
         ds = dsym_of(d_raw, c)
-        thr = thresholds(top, d_raw, c, l, class_fraction=pi)
+        thr = thresholds(top, d_raw, c, l)
         out.append(
             {
                 "dataset": name,

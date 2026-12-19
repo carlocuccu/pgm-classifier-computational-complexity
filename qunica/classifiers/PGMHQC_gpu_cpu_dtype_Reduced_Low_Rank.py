@@ -331,39 +331,35 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
                 # Cast array y_class_index into a tensor and send from CPU to GPU
                 # Determine rows (samples) in X' belonging to either class
                 X_prime_class = X_prime[torch.CharTensor(y_class_index).to(self.device) == i]
-                                    
-                # Split X' belonging to either class into n_splits subsets, row-wise
-                # Send tensors from GPU to CPU and cast tensors into arrays, use np.array_split()
-                # because the equivalent torch.chunk() doesn't behave similarly to np.array_split()
-                X_prime_class_split_arr = np.array_split(X_prime_class.cpu().numpy(),
-                                                         indices_or_sections = self.n_splits,
-                                                         axis = 0)
-            
-                # Cast arrays back to tensors and send back from CPU to GPU
-                X_prime_class_split = [torch.tensor(a, dtype = self.dtype).to(self.device)  
-                                       for a in X_prime_class_split_arr]
-            
-                # Function to calculate sum of quantum densities belonging to each class, 
+
+                # Split X' belonging to either class into n_splits subsets, row-wise.
+                # With a single split (the default) the class block is used as it is.
+                # Otherwise use np.array_split(), because the equivalent torch.chunk()
+                # doesn't behave similarly to np.array_split()
+                if self.n_splits == 1:
+                    X_prime_class_split = [X_prime_class]
+                else:
+                    X_prime_class_split_arr = np.array_split(X_prime_class.cpu().numpy(),
+                                                             indices_or_sections = self.n_splits,
+                                                             axis = 0)
+                    X_prime_class_split = [torch.tensor(a, dtype = self.dtype).to(self.device)
+                                           for a in X_prime_class_split_arr]
+
+                # Function to calculate sum of quantum densities belonging to each class,
                 # per subset split
                 def X_prime_class_split_func(j):
                     # Counter for j-th split of X'
                     X_prime_class_split_jth = X_prime_class_split[j]
-                
-                    # Number of rows (samples) in j-th split of X'
-                    m_class_split = X_prime_class_split_jth.shape[0]
-                
+
                     if X_prime_class_split_jth.ndimension() == 2:
-                        # Encode vectors into quantum densities
-                        density_chunk = torch.matmul(X_prime_class_split_jth.view(m_class_split, 
-                                                                                n_prime, 1),
-                                                    X_prime_class_split_jth.view(m_class_split, 
-                                                                                1, n_prime))
-                    elif X_prime_class_split_jth.ndimension() == 3: 
+                        # Sum of the densities |x><x| of the split, formed as one matrix
+                        # product A^T A of the reduced vectors (rows of A): O(m d_sym^2)
+                        # time and d_sym^2 memory, without the m x d_sym x d_sym tensor
+                        # of the individual densities
+                        density_chunk_sum = X_prime_class_split_jth.T @ X_prime_class_split_jth
+                    elif X_prime_class_split_jth.ndimension() == 3:
                         # No encoding for quantum datasets
-                        density_chunk = X_prime_class_split_jth
-        
-                    # Calculate sum of quantum densities
-                    density_chunk_sum = density_chunk.sum(dim = 0)
+                        density_chunk_sum = X_prime_class_split_jth.sum(dim = 0)
                     return density_chunk_sum
 
                 # Number of rows/columns in density matrix, set as global variable

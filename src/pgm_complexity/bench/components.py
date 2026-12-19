@@ -86,7 +86,7 @@ def component_A(args):
         info = thresholds(len(tr), X.shape[1], c, len(np.unique(y)))
         ds = info["dsym"]
 
-        # Rc-PGM fit peak: the densities of the largest class dominate.
+        # Rc-PGM fit peak: reduced vectors, the largest class, l operators.
         n_max = int(np.max(np.unique(ytr, return_counts=True)[1]))
         est_bytes = rcpgm_fit_peak_bytes(len(tr), n_max, len(np.unique(y)), ds)
         if est_bytes > args.mem_limit_gb * 1e9:
@@ -120,12 +120,9 @@ def component_A(args):
             )
             rows.append(cell)
 
-        # Thresholds with the rank retained by the fit and the fraction of the
-        # largest class in the training set, as in Table 7 and Component B.
-        info = thresholds(
-            len(tr), X.shape[1], c, len(np.unique(y)),
-            r_g=rank, class_fraction=n_max / len(tr),
-        )  # fmt: skip
+        # Thresholds with the rank retained by the fit, as in Table 7 and
+        # Component B.
+        info = thresholds(len(tr), X.shape[1], c, len(np.unique(y)), r_g=rank)
 
         # Rc-PGM preprocessing, timed standalone
         (tb, sb), (tm, sm) = rc_preprocessing_time(
@@ -287,13 +284,9 @@ def _sweep(name, args, outdir: Path):
                 rows.append(cell)
 
         # Thresholds at the largest N of the sweep, with the rank retained
-        # there and the fraction of the largest class in that training set.
+        # there.
         n_last = len(subsets[grid[-1]])
-        y_last = ypool[subsets[grid[-1]]]
-        fraction = float(np.max(np.unique(y_last, return_counts=True)[1]) / n_last)
-        infos[c] = thresholds(
-            n_last, d_raw, c, l, r_g=ranks[c][n_last], class_fraction=fraction
-        )
+        infos[c] = thresholds(n_last, d_raw, c, l, r_g=ranks[c][n_last])
 
     write_rows(outdir / "componentB.csv", rows)
     cells = [asdict(cell) for cell in rows]
@@ -305,7 +298,7 @@ def _sweep(name, args, outdir: Path):
             "dsym",
             "quantity",
             "theoretical",
-            "theoretical_class",
+            "theoretical_impl",
             "empirical",
             "status",
             "ratio",

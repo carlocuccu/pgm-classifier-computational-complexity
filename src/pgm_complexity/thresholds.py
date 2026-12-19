@@ -39,7 +39,7 @@ def dsym_of(d_raw: int, c: int, encoded: bool = True) -> int:
     return comb(d_enc + c - 1, c)
 
 
-def cost_proxies(N, d, dsym, l, r=None, n_max=None):
+def cost_proxies(N, d, dsym, l, r=None):
     """Proxies of the three realizations, as sums of the leading terms.
 
     Training time. Rc-PGM: the reduction (N d d_sym), the densities and
@@ -52,9 +52,12 @@ def cost_proxies(N, d, dsym, l, r=None, n_max=None):
     are not counted. Rc-PGM, two accountings: ``train_mem_batched``, all N
     densities at once (N d_sym^2), held together with the reduced vectors they
     are formed from (N d_sym) and the l centroids (l d_sym^2);
-    ``train_mem_class``, the peak of the implementation, which forms the
-    densities one class at a time (n_max d_sym^2, n_max the size of the
-    largest class) on top of the same reduced vectors and centroids. Dense
+    ``train_mem_impl``, the peak of the implementation, which forms the sum of
+    the densities of each class as one matrix product A_j^T A_j, A_j the
+    reduced vectors of the class, and so never holds the densities
+    themselves: the reduced vectors (N d_sym) and the l centroids and
+    operators (l d_sym^2). The copy of the largest class (n_max d_sym) is
+    dominated by the reduced vectors and is not counted. Dense
     k-PGM: the N x N matrix (N^2). k-PGM with explicit features: the feature
     matrix (N d_sym).
 
@@ -66,12 +69,11 @@ def cost_proxies(N, d, dsym, l, r=None, n_max=None):
     quadratic forms (l r^2); model V_r and the M_j, d_sym r + l r^2.
     """
     r = min(N, dsym) if r is None else r
-    n_max = N if n_max is None else n_max
     return {
         "rcpgm": {
             "train_time": N * d * dsym + N * dsym**2 + l * dsym**3,
             "train_mem_batched": N * dsym**2 + N * dsym + l * dsym**2,
-            "train_mem_class": n_max * dsym**2 + N * dsym + l * dsym**2,
+            "train_mem_impl": N * dsym + l * dsym**2,
             "pred_time": d * dsym + l * dsym**2,
             "pred_mem": l * dsym**2,
         },
@@ -91,15 +93,17 @@ def cost_proxies(N, d, dsym, l, r=None, n_max=None):
 
 
 def rcpgm_fit_peak_bytes(n, n_max, l, dsym):
-    """Peak memory of an Rc-PGM fit, in bytes (float64): the densities of
-    the largest class (n_max d_sym^2), the reduced vectors (n d_sym), and the
-    l centroids, the l operators and about five d_sym x d_sym transients.
+    """Peak memory of an Rc-PGM fit, in bytes (float64): the reduced vectors
+    (n d_sym), the copy of the largest class (n_max d_sym), and the l
+    centroids, the l operators and about five d_sym x d_sym transients.
 
-    Used to decide which configurations exceed --mem-limit-gb. It matches
-    the peaks measured in the runs of v1.1.0-rc1 within a few per cent
-    (car at c = 9: about 196 GB; ecoli at c = 9: about 132 GB).
+    Used to decide which configurations exceed --mem-limit-gb. Up to v1.2.0
+    the fit formed the densities of a class one by one, and the peak had a
+    further n_max d_sym^2 (car at c = 9: about 196 GB, ecoli at c = 9: about
+    132 GB, in the runs of v1.1.0-rc1 and v1.2.0-rc1); since v1.2.1 the sum
+    of the densities of a class is one matrix product.
     """
-    return 8 * ((n_max + 2 * l + 5) * dsym**2 + n * dsym)
+    return 8 * ((2 * l + 5) * dsym**2 + (n + n_max) * dsym)
 
 
 def _quadratic_threshold(b, q):
@@ -135,7 +139,7 @@ def _cubic_threshold(delta, l):
     return hi
 
 
-def thresholds(N, d_raw, c, l, r_g=None, class_fraction=None):
+def thresholds(N, d_raw, c, l, r_g=None):
     """Thresholds N* above which the Rc-PGM is cheaper than the dense k-PGM.
 
     Each condition compares the sums of ``cost_proxies`` and holds if and only
@@ -146,10 +150,9 @@ def thresholds(N, d_raw, c, l, r_g=None, class_fraction=None):
     (``_cubic_threshold``). Its order is l^(1/3) d_sym.
 
     ``tr_mem_thr``: batched accounting, N^2 > N d_sym^2 + N d_sym + l d_sym^2,
-    so N* = d_sym^2 + d_sym + l - O(l / d_sym). ``tr_mem_thr_class``: per-class
-    peak of the implementation, with the largest class a fraction
-    ``class_fraction`` of N (default 1, a single class, where it coincides
-    with ``tr_mem_thr``).
+    so N* = d_sym^2 + d_sym + l - O(l / d_sym). ``tr_mem_thr_impl``: peak of
+    the implementation, which never holds the densities,
+    N^2 > N d_sym + l d_sym^2, so N* = d_sym (1 + sqrt(1 + 4 l)) / 2.
 
     ``pred_thr``: prediction time, N (d + r) > d d_sym + l d_sym^2.
     ``model_thr``: stored model, N (d + r) > l d_sym^2, a count of scalars.
@@ -165,12 +168,11 @@ def thresholds(N, d_raw, c, l, r_g=None, class_fraction=None):
     d = d_raw + 1
     ds = dsym_of(d_raw, c)
     r = r_g if r_g is not None else min(N, ds)
-    pi = 1.0 if class_fraction is None else class_fraction
     return {
         "dsym": ds,
         "tr_time_thr": _cubic_threshold(d / ds, l) * ds,
         "tr_mem_thr": _quadratic_threshold(ds**2 + ds, l * ds**2),
-        "tr_mem_thr_class": _quadratic_threshold(pi * ds**2 + ds, l * ds**2),
+        "tr_mem_thr_impl": _quadratic_threshold(ds, l * ds**2),
         "pred_thr": (d * ds + l * ds**2) / (d + r),
         "model_thr": l * ds**2 / (d + r),
         "feat_tr_thr": float(ds),
@@ -182,15 +184,13 @@ def thresholds(N, d_raw, c, l, r_g=None, class_fraction=None):
 _PAIRS = {
     "train_time": ("train_time", "train_time"),
     "train_mem_batched": ("train_mem_batched", "train_mem"),
-    "train_mem_class": ("train_mem_class", "train_mem"),
+    "train_mem_impl": ("train_mem_impl", "train_mem"),
     "pred_time": ("pred_time", "pred_time"),
     "pred_mem": ("pred_mem", "pred_mem"),
 }
 
 
-def crossover(
-    metric, d_raw, c, l, other="kpgm", r_g=None, class_fraction=None, n_max=10**9
-):
+def crossover(metric, d_raw, c, l, other="kpgm", r_g=None, n_max=10**9):
     """Smallest N at which the Rc-PGM proxy is strictly below the other one.
 
     A direct search over the proxies of ``cost_proxies``, used to check the
@@ -204,8 +204,7 @@ def crossover(
     mine, theirs = _PAIRS[metric]
 
     def wins(N):
-        nm = None if class_fraction is None else class_fraction * N
-        p = cost_proxies(N, d, ds, l, r=r_g, n_max=nm)
+        p = cost_proxies(N, d, ds, l, r=r_g)
         return p["rcpgm"][mine] < p[other][theirs]
 
     if not wins(n_max):

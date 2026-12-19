@@ -144,11 +144,27 @@ def test_component_a_classifiers_agree(results):
         assert m["argmax_agreement_features"] == 1.0, m["dataset"]
 
 
+def _check_implementation_memory_threshold(recorded, recomputed):
+    """From v1.2.1 the threshold of the implementation's peak is recomputed
+    from the code; the per-class threshold of the runs of v1.2.0-rc1 depended
+    on the class proportions and is only checked against the batched one."""
+    if "tr_mem_thr_impl" in recorded:
+        assert recomputed["tr_mem_thr_impl"] == pytest.approx(
+            recorded["tr_mem_thr_impl"]
+        )
+        per_impl = recorded["tr_mem_thr_impl"]
+    else:
+        per_impl = recorded["tr_mem_thr_class"]
+    assert per_impl <= recorded["tr_mem_thr"] + 1e-9
+
+
 def test_component_a_thresholds_follow_from_the_code(results, harness):
     """The thresholds recorded beside Component A are those the code computes
     with the rank retained by the fit, which is the rank of Table 7 (same
-    split, same copy number), and the fraction of the largest class (recorded
-    as tr_mem_thr_class)."""
+    split, same copy number). The threshold of the implementation's memory
+    peak is recorded as tr_mem_thr_impl from v1.2.1 (tr_mem_thr_class, with
+    the fraction of the largest class, in the runs of v1.2.0-rc1, whose
+    Rc-PGM formed the densities of a class one by one)."""
     meta = {m["dataset"]: m for m in results["a_meta"]["meta"]}
     chosen = {r["dataset"]: r for r in results["selection"]}
     for row in by_method(results["a"], "kpgm"):
@@ -164,7 +180,7 @@ def test_component_a_thresholds_follow_from_the_code(results, harness):
         assert recorded["pred_thr"] == pytest.approx(
             float(chosen[row["dataset"]]["pred_thr"])
         ), row["dataset"]
-        assert recorded["tr_mem_thr_class"] <= recorded["tr_mem_thr"] + 1e-9
+        _check_implementation_memory_threshold(recorded, recomputed)
         for key in ("dsym", "tr_time_thr", "tr_mem_thr", "pred_thr", "model_thr"):
             assert recomputed[key] == pytest.approx(recorded[key]), (
                 row["dataset"],
@@ -205,8 +221,8 @@ def test_component_b_swept_every_dataset_of_the_configuration(results):
 @pytest.mark.parametrize(("name", "c"), _cases())
 def test_component_b_thresholds_follow_from_the_code(results, harness, name, c):
     """The thresholds recorded beside the run are those the code computes at
-    the largest N, with the rank retained there and the fraction of the
-    largest class of that training set (recorded as tr_mem_thr_class)."""
+    the largest N, with the rank retained there. The threshold of the
+    implementation's memory peak: see test_component_a_thresholds_follow_from_the_code."""
     b, meta = results["b_runs"][name]
     row = by_method(b, "kpgm", c)[-1]
     recorded = meta["thresholds"][str(c)]
@@ -228,7 +244,7 @@ def test_component_b_thresholds_follow_from_the_code(results, harness, name, c):
         "feat_model_thr",
     ):
         assert recomputed[key] == pytest.approx(recorded[key]), (name, c, key)
-    assert recorded["tr_mem_thr_class"] <= recorded["tr_mem_thr"] + 1e-9
+    _check_implementation_memory_threshold(recorded, recomputed)
 
 
 def test_the_classifiers_agree_where_n_exceeds_dsym(results, harness):

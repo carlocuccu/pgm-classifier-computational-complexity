@@ -53,11 +53,21 @@ def test_cubic_root_is_unique_and_bounded(delta, l):
 @pytest.mark.parametrize("d_raw,c,l", GRID)
 def test_memory_thresholds_match_the_search(d_raw, c, l):
     """The quadratic roots are the exact crossovers of the two accountings."""
-    thr = thresholds(1, d_raw, c, l, class_fraction=0.5)
-    n_star = crossover("train_mem_class", d_raw, c, l, class_fraction=0.5)
-    assert n_star - 1 <= thr["tr_mem_thr_class"] < n_star
+    thr = thresholds(1, d_raw, c, l)
+    n_star = crossover("train_mem_impl", d_raw, c, l)
+    assert n_star - 1 <= thr["tr_mem_thr_impl"] < n_star
     n_star = crossover("train_mem_batched", d_raw, c, l)
     assert n_star - 1 <= thr["tr_mem_thr"] < n_star
+
+
+@pytest.mark.parametrize("d_raw,c,l", GRID)
+def test_implementation_memory_threshold_is_of_order_d_sym(d_raw, c, l):
+    """The implementation never holds the densities: N^2 > N d_sym + l d_sym^2,
+    so N* = d_sym (1 + sqrt(1 + 4 l)) / 2, below the batched threshold."""
+    ds = dsym_of(d_raw, c)
+    thr = thresholds(1, d_raw, c, l)
+    assert thr["tr_mem_thr_impl"] == pytest.approx(ds * (1 + (1 + 4 * l) ** 0.5) / 2)
+    assert thr["tr_mem_thr_impl"] <= thr["tr_mem_thr"]
 
 
 @pytest.mark.parametrize("d_raw,c,l", GRID)
@@ -90,7 +100,7 @@ def test_rcpgm_training_never_beats_the_feature_dual(d_raw, c, l, n):
     ds = dsym_of(d_raw, c)
     p = cost_proxies(n, d_raw + 1, ds, l)
     assert p["kpgm_features"]["train_time"] <= p["rcpgm"]["train_time"]
-    assert p["kpgm_features"]["train_mem"] <= p["rcpgm"]["train_mem_class"]
+    assert p["kpgm_features"]["train_mem"] <= p["rcpgm"]["train_mem_impl"]
 
 
 @pytest.mark.parametrize("d_raw,c,l", GRID)

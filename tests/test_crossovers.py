@@ -87,7 +87,7 @@ def test_table_has_one_record_per_copy_number_and_quantity():
             "dsym": 10 * c,
             "tr_time_thr": 20.0,
             "tr_mem_thr": 100.0 * c,
-            "tr_mem_thr_class": 90.0 * c,
+            "tr_mem_thr_impl": 90.0 * c,
             "pred_thr": 250.0,
         }
         for c in (2, 3)
@@ -98,7 +98,7 @@ def test_table_has_one_record_per_copy_number_and_quantity():
     assert time_c2["empirical"] == pytest.approx(math.sqrt(80000), rel=1e-9)
     assert time_c2["ratio"] == pytest.approx(math.sqrt(80000) / 20.0)
     mem = [t for t in table if t["quantity"].startswith("training memory")]
-    assert all("theoretical_class" in t for t in mem)
+    assert all("theoretical_impl" in t for t in mem)
     model_c3 = next(t for t in table if t["c"] == 3 and t["quantity"] == "stored model")
     assert model_c3["empirical"] == pytest.approx(300, rel=1e-9)
 

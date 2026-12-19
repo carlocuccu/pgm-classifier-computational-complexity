@@ -91,3 +91,28 @@ def test_the_rcpgm_model_does_not_grow_with_the_training_set(harness, factories,
         sizes.append(harness.model_bytes(model))
 
     assert sizes[0] == sizes[1], f"the Rc-PGM model changed with N: {sizes}"
+
+
+@pytest.mark.parametrize("c", [1, 2, 3])
+def test_the_rcpgm_densities_do_not_depend_on_the_splits(harness, data, c):
+    """The sum of the densities of a class is formed as one matrix product of
+    its reduced vectors, split or not: the PGM operators and the labels are
+    the same with one split and with several."""
+    import importlib
+
+    from pgm_complexity.bench.estimators import ensure_estimators_importable
+
+    ensure_estimators_importable()
+    module = "qunica.classifiers.PGMHQC_gpu_cpu_dtype_Reduced_Low_Rank"
+    rcpgm = importlib.import_module(module).PGMHQC_gpu_cpu_dtype
+    X_train, y_train, X_test, _ = data
+    one, four = (
+        rcpgm(n_copies=c, encoding="amplit", tol=harness.BASE_TOL, n_splits=k).fit(
+            X_train, y_train
+        )
+        for k in (1, 4)
+    )
+    np.testing.assert_allclose(
+        one.pgms_.numpy(), four.pgms_.numpy(), rtol=0, atol=1e-10
+    )
+    np.testing.assert_array_equal(one.predict(X_test), four.predict(X_test))

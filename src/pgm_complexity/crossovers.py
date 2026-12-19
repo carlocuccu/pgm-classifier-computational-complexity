@@ -111,9 +111,10 @@ def crossover_table(rows, thresholds_by_c):
                 "status": status,
                 "ratio": emp / theo if emp is not None else None,
             }
-            if key == "tr_mem_thr" and "tr_mem_thr_class" in thr:
-                # The per-class peak of the implementation (runs from v1.1.0).
-                record["theoretical_class"] = float(thr["tr_mem_thr_class"])
+            if key == "tr_mem_thr" and "tr_mem_thr_impl" in thr:
+                # The peak of the implementation, which never holds the
+                # densities (runs from v1.2.1).
+                record["theoretical_impl"] = float(thr["tr_mem_thr_impl"])
             out.append(record)
     return out
 
@@ -379,8 +380,8 @@ def format_table(records) -> str:
         emp = f"{rec['empirical']:.0f}" if rec["empirical"] is not None else "-"
         ratio = f"{rec['ratio']:.2f}" if rec["ratio"] is not None else "-"
         note = "" if rec["status"] == CROSSED else rec["status"]
-        if "theoretical_class" in rec:
-            extra = f"per-class peak: {rec['theoretical_class']:.0f}"
+        if "theoretical_impl" in rec:
+            extra = f"implementation peak: {rec['theoretical_impl']:.0f}"
             note = f"{note}; {extra}" if note else extra
         lines.append(
             f"{rec['c']:>2} {rec['dsym']:>5}  {rec['quantity']:<27}"
