@@ -35,7 +35,7 @@ recorded in `requirements-repro.txt` at tag `v1.0.1`.
 
 | item | value |
 |---|---|
-| code | Components A and B: tag `v1.2.0-rc1`, commit `d63f6f4`; `pgm select` and `pgm diag povm`: tag `v1.1.0-rc1`, commit `881e4c597f6d121202363ae0dbfd4611b4f21952` |
+| code | tag `v1.2.1-rc1`, commit `1509a2f`, for every run |
 | `--threads` | 1 (BLAS and OpenMP pinned before numpy and torch are imported) |
 | `pgm select` | stratified 5-fold CV on the training set, 10 repetitions, one-standard-error rule, `c = 1 … 9` |
 | `--reps`, Component A | 5 timed repetitions after one warm-up |
@@ -43,7 +43,7 @@ recorded in `requirements-repro.txt` at tag `v1.0.1`.
 | `--sweep` / `--copies`, Component B | the grids and copy numbers of `config.SWEEPS` (`results_benchmark/README.md`), test set 2000; Component B run one dataset at a time (`--sweep-datasets`) |
 | `--seed` | 42 |
 | `--mem-limit-gb` | 500 (no configuration skipped) |
-| Date of the runs | Components A and B: 2026-12-14 and 2026-12-15; `pgm select` and `pgm diag povm`: 2026-11-04 |
+| Date of the runs | 2026-12-19 and 2026-12-20 (`pgm diag povm`, `pgm select`, Component B, Component A, in this order) |
 | Truncation | `BASE_TOL = 1e-10` on the spectrum of `σ`, for the three estimators |
 
 ## Notes

@@ -229,11 +229,10 @@ the two appendix tables (mean CV accuracy and the three conditions at every
 | `make data` / `make check` | rebuild the datasets / verify them offline |
 | `make selftest` | the measurement pipeline end to end, with numpy stand-ins |
 | `make figure` / `make numbers` | redraw Figure 4 · re-derive the quoted figures |
-| `make repro` | the full reproduction: hours on one core, about 200 GB of memory; overwrites the deposited results |
+| `make repro` | the full reproduction: hours on one core, about 30 GB of memory; overwrites the deposited results |
 
 The deposited measurements were taken in the locked environment, synced with
-`uv sync --locked --group dev --extra estimators` from tag `v1.2.0-rc1`
-(Components A and B) and `v1.1.0-rc1` (`pgm select`, `pgm diag povm`), with
+`uv sync --locked --group dev --extra estimators` from tag `v1.2.1-rc1`, with
 Python 3.14.7, numpy 2.5.2 and torch 2.13.0; `docs/environment.md` describes the
 machine. The runs of v1.0.x used an older stack (Python 3.10, torch 1.13.1),
 recorded in `requirements-repro.txt` at tag `v1.0.1`.

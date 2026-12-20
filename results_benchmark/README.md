@@ -72,6 +72,12 @@ per-class threshold of the earlier runs no longer describes the code.
 `tests/test_deposited_results.py` recomputes every threshold and every
 crossover table from the files.
 
+The release `v1.2.1` differs from `v1.2.1-rc1`, which took these
+measurements, in the c-PGM, which forms the sum of the densities of a class
+as one matrix product and scores a test sample as a quadratic form (the
+c-PGM is not measured here), in its version number and in the documentation
+of the runs.
+
 The runs of v1.2.0 and earlier are reproducible from their tags and Zenodo
 archives: `v1.2.0` (Rc-PGM forming the densities one by one), `v1.1.0`
 (Component B on Skin Segmentation only, Component A without the k-PGM from
