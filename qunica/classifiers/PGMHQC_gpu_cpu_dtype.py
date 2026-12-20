@@ -131,6 +131,17 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
                                                          A.size(2)*B.size(2))
     
 
+    # Function for the c-fold tensor power of each row of a PyTorch tensor, set as global
+    # function. The outer product of the power of a row x is the c-fold Kronecker product of
+    # x x^T, with the indices in the order of kronecker() above.
+    global kron_power
+    def kron_power(X, c):
+        V = X
+        for _ in range(c - 1):
+            V = torch.einsum('na,nb->nab', V, X).reshape(X.size(0), -1)
+        return V
+
+
     # Set np.einsum subscripts (between unnested and nested objects) as a constant, set as global
     # variable
     global einsum_unnest, einsum_nest
@@ -211,30 +222,26 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
                     # Counter for j-th split of X'
                     X_prime_class_split_jth = X_prime_class_split[j]
                 
-                    # Number of rows (samples) in j-th split of X'
-                    m_class_split = X_prime_class_split_jth.shape[0]
-                
                     if X_prime_class_split_jth.ndimension() == 2:
-                        # Encode vectors into quantum densities
-                        density_chunk = torch.matmul(X_prime_class_split_jth.view(m_class_split, 
-                                                                                n_prime, 1),
-                                                    X_prime_class_split_jth.view(m_class_split, 
-                                                                                1, n_prime))
+                        # Sum of the c-fold densities of the rows, (x x^T)^(x)c, as one matrix
+                        # product of the tensor powers of the rows: with V the rows x^(x)c,
+                        # the sum is V^T V. The density of each sample is not formed.
+                        V = kron_power(X_prime_class_split_jth, self.n_copies)
+                        density_chunk_sum = V.T @ V
                     elif X_prime_class_split_jth.ndimension() == 3: 
                         # No encoding for quantum datasets
                         density_chunk = X_prime_class_split_jth
 
-                
-                    # Calculate n-fold Kronecker tensor product
-                    if self.n_copies == 1:
-                        density_chunk = density_chunk
-                    else:
-                        density_chunk_copy = density_chunk
-                        for _ in range(self.n_copies - 1):
-                            density_chunk = kronecker(density_chunk, density_chunk_copy)
-                    
-                    # Calculate sum of quantum densities
-                    density_chunk_sum = density_chunk.sum(dim = 0)
+                        # Calculate n-fold Kronecker tensor product
+                        if self.n_copies == 1:
+                            density_chunk = density_chunk
+                        else:
+                            density_chunk_copy = density_chunk
+                            for _ in range(self.n_copies - 1):
+                                density_chunk = kronecker(density_chunk, density_chunk_copy)
+
+                        # Calculate sum of quantum densities
+                        density_chunk_sum = density_chunk.sum(dim = 0)
                     return density_chunk_sum
 
                 # Number of rows/columns in density matrix, set as global variable
@@ -483,35 +490,31 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
                 # Counter for j-th split X'
                 X_prime_split_jth = X_prime_split[j]
                 
-                # Number of rows (samples) in j-th split X'
-                X_prime_split_m = X_prime_split_jth.shape[0]
-                
+                # Operator of the class: the Pretty Good Measurement, or the sum of the
+                # projectors of the Helstrom measurement
+                op = self.pgms_[i] if self.measure == 'pgm' else self.proj_sums_[i]
+
                 if X_prime_split_jth.ndimension() == 2:
-                    # Encode vectors into quantum densities
-                    density_chunk = torch.matmul(X_prime_split_jth.view(X_prime_split_m, n_prime, 1),
-                                                X_prime_split_jth.view(X_prime_split_m, 1, n_prime))
-                
+                    # Tr(op (x x^T)^(x)c) = <v|op|v> with v = x^(x)c: the quadratic form,
+                    # ((V op) * V) summed over the columns, without forming the densities
+                    # of the test samples.
+                    V = kron_power(X_prime_split_jth, self.n_copies)
+                    trace_class_split = (torch.matmul(V, op) * V).sum(dim = 1)
+
                 elif X_prime_split_jth.ndimension() == 3: # This is for already quantum datasets
                     density_chunk = X_prime_split_jth
-                
-                # Calculate n-fold Kronecker tensor product
-                if self.n_copies == 1:
-                    density_chunk = density_chunk
-                else:
-                    density_chunk_copy = density_chunk
-                    for _ in range(self.n_copies - 1):
-                        density_chunk = kronecker(density_chunk, density_chunk_copy)
-                        
-                # When Pretty Good Measurement is specified
-                if self.measure == 'pgm':
-                    # Calculate trace of the dot product of density of each row and Pretty Good
-                    # Measurement
-                    trace_class_split = torch.einsum(einsum_nest, density_chunk, self.pgms_[i])
-                # When Helstrom measurement is specified
-                else:
-                    # Calculate trace of the dot product of density of each row and sum of 
-                    # projectors with corresponding positive and negative eigenvalues respectively
-                    trace_class_split = torch.einsum(einsum_nest, density_chunk, self.proj_sums_[i])
+
+                    # Calculate n-fold Kronecker tensor product
+                    if self.n_copies == 1:
+                        density_chunk = density_chunk
+                    else:
+                        density_chunk_copy = density_chunk
+                        for _ in range(self.n_copies - 1):
+                            density_chunk = kronecker(density_chunk, density_chunk_copy)
+
+                    # Calculate trace of the dot product of density of each row and the
+                    # operator of the class
+                    trace_class_split = torch.einsum(einsum_nest, density_chunk, op)
                 return trace_class_split
             
             # Determine length of X_prime_split_arr
