@@ -13,7 +13,7 @@ deposited with the code, and this is where they are.
 | `componentA_meta.json` | environment of the run, the file the copy numbers were read from, per-dataset thresholds with the rank retained by the fit (`rank`, the `r_{G^c}` of Table 7), argmax agreement of the equivalence check (`argmax_agreement`: dense k-PGM and Rc-PGM; `argmax_agreement_features`: dense k-PGM and k-PGM from explicit features) |
 | `componentB/<dataset>/componentB.csv` | the same quantities along the sweep over `N`, for the three realizations, at the copy numbers of `config.SWEEPS`: Skin Segmentation (`c = 2 … 7`, `N = 25 … 8000`), MAGIC Gamma Telescope (`c = 2, 3, 4`), Pendigits and Letter Recognition (`c = 2, 3`), the last three up to `N = 16000` or the samples available |
 | `componentB/<dataset>/componentB_meta.json` | environment, number of features and classes, the copy numbers, the thresholds of each `c` at the largest `N` with the rank retained there, the rank at every `N`, the sweep grid, the pool of training samples and the test-set size |
-| `componentB/<dataset>/componentB_crossovers.csv` | for each `c` and quantity, the threshold, the empirical crossover of the dense k-PGM and the Rc-PGM, and their ratio; for the training memory, also the threshold of the per-class peak (`theoretical_class`) |
+| `componentB/<dataset>/componentB_crossovers.csv` | for each `c` and quantity, the threshold, the empirical crossover of the dense k-PGM and the Rc-PGM, and their ratio; for the training memory, also the threshold of the peak of the implementation (`theoretical_impl`) |
 | `componentB/<dataset>/componentB_crossovers_dense_features.csv` | the same for the dense k-PGM and the k-PGM from explicit features |
 | `componentB/<dataset>/componentB_crossovers_features.csv` | the empirical crossover of the k-PGM from explicit features and the Rc-PGM, which has no threshold |
 | `componentB/<dataset>/componentB_crossover_c{c}.png`, `.pdf` | one figure per copy number, as written by the harness |
@@ -38,61 +38,45 @@ is the one recorded.
 
 ## Provenance
 
-Components A and B were run on 2026-12-14 and 2026-12-15 by the code at tag
-`v1.2.0-rc1` (commit `d63f6f4`), on the machine described in
+Every file in this directory, in `results_selection/` and in
+`results_diagnostics/` was produced on 2026-12-19 and 2026-12-20 by the code at
+tag `v1.2.1-rc1` (commit `1509a2f`), on the machine described in
 `docs/environment.md`, in the locked environment, with one BLAS thread and the
-truncation threshold `BASE_TOL = 1e-10` on the spectrum of `σ`:
-
-```bash
-pgm bench b --reps 3
-pgm bench a --reps 5 --mem-limit-gb 500
-```
-
-Component B was run one dataset at a time (`--sweep-datasets`); the
-summary is rebuilt from every dataset directory present, so it is the same as
-that of a single invocation. No configuration was skipped.
-
-After these runs, the count of the training memory of the Rc-PGM with all
-densities formed at once was extended to the reduced vectors they are formed
-from. That changes one threshold, `tr_mem_thr`, and nothing that was measured.
-It was recomputed with the new code in `componentA_meta.json` and in every
-`componentB_meta.json`, and with it the threshold and the ratio of the
-training memory in `componentB_crossovers.csv` and in the summary; every other
-threshold of Component B is reproduced by the code as it is. `tests/test_deposited_results.py`
-recomputes all of them, and every crossover table, from the files.
-
-In `componentA_meta.json`, the thresholds of prediction time and stored model
-and the per-class training-memory threshold were computed by `v1.2.0-rc1`
-with the largest possible rank, `min(N, d_sym)`, and with the largest class
-taken as the whole training set. They were recomputed with the rank retained
-by the fit, which is that of Table 7, and with the fraction of the largest
-class, as Component B does; no measurement changes.
-
-The release `v1.2.0` differs from `v1.2.0-rc1` in the thresholds above, which
-Component A now computes after the fit, and in the processing of the results:
-`pgm paper numbers` also prints the estimate described at the end of this
-note. The estimators and the code that measures them are those that took the
-measurements.
-
-`results_selection/` and `results_diagnostics/` were produced on 2026-11-04 by
-the code at tag `v1.1.0-rc1` (commit
-`881e4c597f6d121202363ae0dbfd4611b4f21952`), in the same environment:
+truncation threshold `BASE_TOL = 1e-10` on the spectrum of `σ`, by one run in
+this order:
 
 ```bash
 pgm diag povm --mem-limit-gb 500
 pgm select
 pgm paper tables > results_selection/tables.tex
+pgm bench b --reps 3 --sweep-datasets <dataset>   # skin, pendigits, letter, magic
+pgm bench a --reps 5 --mem-limit-gb 500
 ```
 
-Run again from `v1.2.0-rc1`, they give the same files, apart from the
-environment recorded in the `*_meta.json`. The threshold `tr_mem_thr` in
-`selection.csv` and `selection_sweep.csv` was recomputed in the same way as
-above; no advantage flag changes.
+Component B was run one dataset at a time; the summary is rebuilt from every
+dataset directory present, so it is the same as that of a single invocation.
+No configuration was skipped. The combined figures were drawn afterwards from
+`componentB.csv` by `pgm bench replot --combined`.
 
-The runs of v1.1.0 (Component B on Skin Segmentation only, Component A without
-the k-PGM from explicit features) are reproducible from tag `v1.1.0` and from
-its Zenodo archive; those of v1.0.x (threshold `1e-6` on the spectrum of `G^c`,
-copy numbers chosen on the test set) from tag `v1.0.1`.
+`v1.2.1-rc1` differs from the code of the earlier runs (`v1.2.0-rc1`) in the
+fit of the Rc-PGM, which forms the sum of the densities of a class as one
+matrix product instead of holding the density of every sample. The
+classifier is the same. Against the runs of `v1.2.0-rc1`: `selection.csv`,
+`selection_sweep.csv` and `tables.tex` are identical; in `povm.csv` the
+retained ranks and the counts are identical and the residuals differ only in
+rounding; in Components A and B the accuracies are identical, the timings of
+the dense k-PGM and of the k-PGM from explicit features agree within a few
+per cent, and the training time and peak memory of the Rc-PGM are lower. The
+training-memory threshold of the implementation is `tr_mem_thr_impl`; the
+per-class threshold of the earlier runs no longer describes the code.
+`tests/test_deposited_results.py` recomputes every threshold and every
+crossover table from the files.
+
+The runs of v1.2.0 and earlier are reproducible from their tags and Zenodo
+archives: `v1.2.0` (Rc-PGM forming the densities one by one), `v1.1.0`
+(Component B on Skin Segmentation only, Component A without the k-PGM from
+explicit features), `v1.0.1` (threshold `1e-6` on the spectrum of `G^c`, copy
+numbers chosen on the test set).
 
 ## Regenerating them
 
@@ -114,9 +98,12 @@ Timings and peak memory depend on the machine; the equivalence check, the copy
 numbers, the cross-validated and test accuracies, the retained ranks
 `r_{G^c}`, the residuals and the model sizes do not, and should reproduce
 exactly. The peak RSS is a delta over each phase, so at small sizes it is
-dominated by memory the allocator reuses within the process; at large sizes it
-follows `4 N² · 8` bytes for the dense k-PGM and `max_j #k_j · d_sym² · 8` bytes
-for the Rc-PGM.
+dominated by memory the allocator reuses within the process, and for the
+Rc-PGM it is often below the resolution of the measurement and recorded as 0.
+At large sizes it follows `4 N² · 8` bytes for the dense k-PGM; for the Rc-PGM
+it is of the order of `(N d_sym + l d_sym²) · 8` bytes, and where it is
+resolved it lies between 1.5 and 3.2 times that count, the rest being the
+eigenvectors, projectors and operators held at the same time.
 
 Besides the crossovers, `pgm paper numbers` prints for every dataset an
 estimate of the training-time crossover of the dense k-PGM and the k-PGM from
