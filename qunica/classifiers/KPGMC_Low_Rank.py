@@ -174,6 +174,11 @@ class KPGM(BaseEstimator, ClassifierMixin):
             # K = (W^{1/2} Y)(W^{1/2} Y)^T: the squared singular values of the
             # weighted feature matrix Yw = W^{1/2} Y are the nonzero eigenvalues
             # of K. K itself is never formed.
+            # Steps a-b: the occupation sequences and their normalisation
+            # factors depend only on (d, c); they are computed here once and
+            # kept for prediction. Plain tuples, not arrays: they are tables
+            # of the pair (d, c), not part of the stored model.
+            self._sym_basis(d_enc)
             Y = self._symmetric_features(X_prime).cpu().double()
             Yw = sample_weight.sqrt()[:, None] * Y
             del Y
@@ -260,24 +265,50 @@ class KPGM(BaseEstimator, ClassifierMixin):
 
     # --------------------------- utils ------------------------------- #
 
+    def _sym_basis(self, d):
+        """Steps a-b: the occupation sequences of c copies over d levels, in
+        the order of combinations_with_replacement, and the factors
+        sqrt(c! / prod_t n_t!)."""
+        c = self.n_copies
+        occupations, factors = [], []
+        for levels in combinations_with_replacement(range(d), c):
+            counts = np.bincount(np.asarray(levels, dtype=np.int64), minlength=d)
+            norm = factorial(c) / np.prod([factorial(int(k)) for k in counts])
+            occupations.append(tuple(int(k) for k in counts))
+            factors.append(float(np.sqrt(norm)))
+        self._sym_occupations = tuple(occupations)
+        self._sym_factors = tuple(factors)
+
     def _symmetric_features(self, X_prime):
         """The feature matrix Y (N x d_sym): row i holds the explicit degree-c
         features of the homogeneous polynomial kernel at x_i, coordinate n
         being sqrt(c! / prod_t n_t!) * prod_t x_t^{n_t}, one per occupation
-        sequence n of c copies over d levels, so that Y Y^T = G^c."""
-        n, d = X_prime.shape
-        c = self.n_copies
-        columns = []
-        for levels in combinations_with_replacement(range(d), c):
-            counts = np.bincount(np.asarray(levels, dtype=np.int64), minlength=d)
-            norm = factorial(c) / np.prod([factorial(int(k)) for k in counts])
-            column = torch.full((n,), float(np.sqrt(norm)), dtype=X_prime.dtype,
-                                device=X_prime.device)
-            for t, k in enumerate(counts):
-                if k > 0:
-                    column = column * X_prime[:, t] ** int(k)
-            columns.append(column)
-        return torch.stack(columns, dim=1)
+        sequence n of c copies over d levels, so that Y Y^T = G^c.
+
+        The occupation sequences and factors come from the fit (Steps a-b).
+        The powers x_t ** k, k = 0..c, are formed once, and the products are
+        accumulated over the d components for all the d_sym coordinates at
+        once, starting from the factor and multiplying the components in
+        order, as the loop over the coordinates did; a zero exponent
+        multiplies by exactly 1, so the result is bit for bit the same."""
+        n = X_prime.shape[0]
+        basis = getattr(self, "_sym_occupations", None)
+        if not basis or len(basis[0]) != X_prime.shape[1]:
+            # Not fitted with this solver (or not fitted): build the basis.
+            self._sym_basis(X_prime.shape[1])
+        exponents = torch.as_tensor(self._sym_occupations, dtype=torch.long,
+                                    device=X_prime.device)     # d_sym x d
+        top = int(exponents.max().item()) if exponents.numel() else 0
+        # Each power is taken on the column, as in the loop, so that the same
+        # kernel produces the same bits.
+        powers = torch.stack(
+            [torch.stack([X_prime[:, t] ** k for k in range(top + 1)], dim=1)
+             for t in range(X_prime.shape[1])], dim=1)
+        Y = torch.as_tensor(self._sym_factors, dtype=X_prime.dtype,
+                            device=X_prime.device).expand(n, -1).clone()
+        for t in range(exponents.shape[1]):
+            Y = Y * powers[:, t, :][:, exponents[:, t]]
+        return Y
 
     def _sample_weights(self, y_int):
         """w_i = p_{j(i)} / #k_{j(i)} for the priors selected by class_weight."""

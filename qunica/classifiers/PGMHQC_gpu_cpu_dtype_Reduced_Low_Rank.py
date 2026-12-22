@@ -80,7 +80,8 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
                  class_weight = None, 
                  n_splits = 1,
                  dtype = torch.float64,
-                device='cpu'):
+                device='cpu',
+                 prediction = 'operators'):
         self.tol = tol
         self.rescale = rescale
         self.encoding = encoding
@@ -90,10 +91,13 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
         self.n_splits = n_splits
         self.dtype = dtype
         self.device=device
+        self.prediction = prediction
         
         # Raise error if dtype is not torch.float32 or torch.float64
         if self.dtype not in [torch.float32, torch.float64, torch.complex128, torch.complex64]:
           raise ValueError('dtype should be torch.float32 or torch.float64 only')
+        if self.prediction not in ('operators', 'projection'):
+          raise ValueError('prediction should be "operators" or "projection"')
     
 
     def _enumerate_occupation_numbers(self):
@@ -167,27 +171,35 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
         Map a batch of vectors X into the symmetric subspace.
         X: input tensor of shape (batch_size, d).
         Returns: output tensor of shape (batch_size, dsym).
+
+        Coordinate i is multinomial_factors[i] * prod_j X[:, j] ** n_j, with
+        (n_1, ..., n_d) the i-th occupation sequence. The powers X[:, j] ** k,
+        k = 0..c, are formed once, and the products are accumulated over the d
+        components for all the d_sym coordinates at once: d vectorized steps
+        of N x d_sym operations each, instead of a loop over the d_sym
+        coordinates. The factors are multiplied in the same order as in the
+        loop (component 0 to d-1, then the normalisation factor), and a zero
+        exponent multiplies by exactly 1, so the result is bit for bit that of
+        the loop. Direct integer powers keep the sign of negative components
+        raised to odd exponents and map 0**0 to 1.
         """
         batch_size = X.shape[0]
-        dsym = len(self.occupation_numbers)
-
-        # Output tensor.
-        X_sym = torch.zeros((batch_size, dsym), dtype=X.dtype, device=X.device)
-
-        # The power products are formed with direct integer powers. This keeps the
-        # sign of negative components raised to odd exponents, maps 0**0 to 1, and
-        # costs O(N * d * dsym), exactly as a logarithmic formulation would -- but
-        # without its loss of sign and its bias on exact zeros.
-        for i, n_tuple in enumerate(self.occupation_numbers):
-            power_product = torch.ones(batch_size, dtype=X.dtype, device=X.device)
-            for j in range(self.d):
-                if n_tuple[j] > 0:
-                    power_product = power_product * torch.pow(X[:, j], n_tuple[j])
-
-            # Apply the normalisation factor.
-            X_sym[:, i] = self.multinomial_factors[i] * power_product
-
-        return X_sym
+        exponents = torch.as_tensor(self.occupation_numbers, dtype=torch.long,
+                                    device=X.device)          # dsym x d
+        top = int(exponents.max().item()) if exponents.numel() else 0
+        # powers[:, j, k] = X[:, j] ** k
+        # Each power is taken on the column X[:, j], as in the loop, so that
+        # the same kernel produces the same bits.
+        powers = torch.stack(
+            [torch.stack([torch.pow(X[:, j], k) for k in range(top + 1)], dim=1)
+             for j in range(X.shape[1])], dim=1)
+        X_sym = torch.ones((batch_size, exponents.shape[0]), dtype=X.dtype,
+                           device=X.device)
+        for j in range(self.d):
+            X_sym = X_sym * powers[:, j, :][:, exponents[:, j]]
+        factors = torch.as_tensor(self.multinomial_factors, dtype=X.dtype,
+                                  device=X.device)
+        return factors * X_sym
 
     
     
@@ -438,8 +450,11 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
                 # precision. A separately computed null space (with its own
                 # rank threshold) would leave out the directions with
                 # 0 < lam <= tol, and the operators would not sum to I.
-                E_ker = E[:, ~mask]
-                proj_ker_R = E_ker @ E_ker.T
+                # With prediction by projection the completion is not needed:
+                # it adds the same quantity to every score.
+                if self.prediction == 'operators':
+                    E_ker = E[:, ~mask]
+                    proj_ker_R = E_ker @ E_ker.T
                 self.rank_sigma_ = int(mask.sum().item())
                 # Full spectrum of sigma, kept for the diagnostics of the
                 # truncation (retained rank, eigenvalues near the threshold).
@@ -453,7 +468,24 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
                 lam_inv_sqrt = lam[mask].pow(-0.5)
 
                 ########################################################################################################
-                
+
+                if self.prediction == 'projection':
+                    # Keep the r x r class matrices M_j = S^{-1} V_r^T (p_j rho_j) V_r S^{-1}
+                    # in the retained eigenbasis of sigma, and the basis V_r itself,
+                    # instead of expanding them into the d_sym x d_sym operators F_j.
+                    # A test sample is then scored as p^T M_j p with p = V_r^T z_sym,
+                    # the prediction of the k-PGM with explicit features. The stored
+                    # model is d_sym r + l r^2 scalars.
+                    lam_inv = lam_inv_sqrt[:, None]
+                    def class_matrix(b):
+                        A = class_weight_terms[b] * self.qcentroids_[b]
+                        return lam_inv * (E.T @ A @ E) * lam_inv.T
+                    self.M_ = torch.stack([class_matrix(b) for b in range(num_classes)], dim = 0)
+                    self.V_ = E.contiguous()
+                    self.pgm_bound_ = None
+                    del self.qcentroids_
+                    return self
+
                 # Function to calculate Pretty Good Measurement
                 # NOTE  has been adapted to support the PGM computation through Low-Rank Pseudoinverse
                 def pgm_func(b):
@@ -586,12 +618,19 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
         """
         # Send tensors self.pgms_ and self.proj_sums_ from GPU to CPU and cast into an array, and
         # check if fit had been called
+        if self.measure == 'pgm' and self.prediction == 'projection':
+            check_is_fitted(self, ['M_', 'V_'])
+            X_prime = X_prime_func(self, X, X.shape[0])
+            X_prime = self.map_batch_efficiently(X_prime)
+            P = X_prime @ self.V_
+            scores = torch.einsum('nr,jrs,ns->nj', P, self.M_, P)
+            return scores.cpu().numpy()
+        # Check that fit had been called. The operators are used as tensors:
+        # no copy of them is made at prediction.
         if self.measure == 'pgm':
-            self.pgms_arr_ = self.pgms_.cpu().numpy()
-            check_is_fitted(self, ['pgms_arr_'])
+            check_is_fitted(self, ['pgms_'])
         else:
-            self.proj_sums_arr_ = self.proj_sums_.cpu().numpy()
-            check_is_fitted(self, ['proj_sums_arr_'])
+            check_is_fitted(self, ['proj_sums_'])
                
         # Check data in X as required by scikit-learn v0.25
         #X = self._validate_data(X, reset = False)
@@ -621,15 +660,20 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
             # Split X' into n_splits subsets, row-wise
             # Send tensors from GPU to CPU and cast tensors into arrays, use np.array_split()
             # because the equivalent torch.chunk() doesn't behave similarly to np.array_split()
-            X_prime_split_arr_full = np.array_split(X_prime.cpu().numpy(),
-                                                    indices_or_sections = self.n_splits,
-                                                    axis = 0)
-            
-            # Remove empty rows in X_prime_split_arr_full
-            X_prime_split_arr = [a for a in X_prime_split_arr_full if a.shape[0] > 0]
+            # With a single split (the default) the test block is used as it is,
+            # without a copy per class.
+            if self.n_splits == 1:
+                X_prime_split_arr = X_prime_split = [X_prime]
+            else:
+                X_prime_split_arr_full = np.array_split(X_prime.cpu().numpy(),
+                                                        indices_or_sections = self.n_splits,
+                                                        axis = 0)
 
-            # Cast arrays back to tensors and send back from CPU to GPU
-            X_prime_split = [torch.tensor(q, dtype = self.dtype).to(self.device)  for q in X_prime_split_arr]
+                # Remove empty rows in X_prime_split_arr_full
+                X_prime_split_arr = [a for a in X_prime_split_arr_full if a.shape[0] > 0]
+
+                # Cast arrays back to tensors and send back from CPU to GPU
+                X_prime_split = [torch.tensor(q, dtype = self.dtype).to(self.device)  for q in X_prime_split_arr]
             
             # Function to calculate trace values for each class, per subset split
             def trace_split_func(j):
@@ -666,7 +710,7 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
             return trace_class
         
         # Calculate trace values for each class, send from GPU to CPU and cast into an array
-        trace_matrix = torch.stack([trace_func(i) for i in range(num_classes)], dim = 1).cpu().numpy()
+        trace_matrix = torch.stack([trace_func(i) for i in range(len(self.classes_))], dim = 1).cpu().numpy()
         
         
         return trace_matrix

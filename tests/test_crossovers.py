@@ -229,7 +229,7 @@ def synthetic(monkeypatch):
 
 
 @pytest.mark.torch
-def test_component_b_sweeps_every_dataset_and_copy_number_with_three_classifiers(
+def test_component_b_sweeps_every_dataset_and_copy_number_with_four_classifiers(
     synthetic, tmp_path
 ):
     """The same code for every dataset: here two names on the same synthetic
@@ -253,7 +253,9 @@ def test_component_b_sweeps_every_dataset_and_copy_number_with_three_classifiers
             table = list(csv.DictReader(fh))
 
         assert {(r["method"], r["c"]) for r in rows} == {
-            (m, c) for m in ("kpgm", "kpgm_features", "rcpgm") for c in ("2", "3")
+            (m, c)
+            for m in ("kpgm", "kpgm_features", "rcpgm", "rcpgm_proj")
+            for c in ("2", "3")
         }
         assert meta["dataset"] == name and meta["grid"] == [40, 80, 160]
         assert meta["copies"] == [2, 3] and set(meta["thresholds"]) == {"2", "3"}
@@ -262,6 +264,9 @@ def test_component_b_sweeps_every_dataset_and_copy_number_with_three_classifiers
         for extra in ("features", "dense_features"):
             with open(out / f"componentB_crossovers_{extra}.csv") as fh:
                 assert len(list(csv.DictReader(fh))) == 2 * 4
+        with open(out / "componentB_crossovers_projection.csv") as fh:
+            # three pairs, two copy numbers, four quantities
+            assert len(list(csv.DictReader(fh))) == 3 * 2 * 4
         # The three classifiers are the same classifier.
         for c in ("2", "3"):
             for n in {r["N"] for r in rows}:
@@ -338,7 +343,7 @@ def test_component_a_reads_the_copy_numbers_of_pgm_select(synthetic, tmp_path):
     with open(tmp_path / "out" / "componentA.csv") as fh:
         rows = list(csv.DictReader(fh))
     assert {(r["dataset"], r["c"]) for r in rows} == {("iris", "2"), ("haberman", "1")}
-    assert {r["method"] for r in rows} == {"kpgm", "kpgm_features", "rcpgm"}
+    assert {r["method"] for r in rows} == {"kpgm", "kpgm_features", "rcpgm", "rcpgm_proj"}
     meta = json.loads((tmp_path / "out" / "componentA_meta.json").read_text())
     for m in meta["meta"]:
         assert m["argmax_agreement"] == m["argmax_agreement_features"] == 1.0

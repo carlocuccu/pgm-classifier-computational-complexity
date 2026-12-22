@@ -29,6 +29,7 @@ from pgm_complexity.crossovers import (
     format_features_table,
     format_summary,
     format_table,
+    projection_crossover_table,
 )
 from pgm_complexity.figures import plot_B
 from pgm_complexity.sweep import settings
@@ -101,7 +102,7 @@ def component_A(args):
             f"l={len(np.unique(y))}, dsym={ds} ==="
         )
         preds = {}
-        methods = ["kpgm", "kpgm_features", "rcpgm"]
+        methods = ["kpgm", "kpgm_features", "rcpgm", "rcpgm_proj"]
         for method in methods + (["cpgm"] if args.include_cpgm else []):
             if method == "cpgm" and (X.shape[1] + 1) ** c > args.cpgm_dim_limit:
                 print(f"  [skip] c-PGM: d_enc^c = {(X.shape[1] + 1) ** c} too large")
@@ -159,6 +160,14 @@ def component_A(args):
                     "  equivalence k-PGM with explicit features vs Rc-PGM: "
                     f"argmax agreement {entry['argmax_agreement_features']:.4f}"
                 )
+            if "rcpgm_proj" in preds:
+                entry["argmax_agreement_projection"] = float(
+                    np.mean(preds["rcpgm_proj"] == preds["rcpgm"])
+                )
+                print(
+                    "  equivalence Rc-PGM with prediction by projection vs Rc-PGM: "
+                    f"argmax agreement {entry['argmax_agreement_projection']:.4f}"
+                )
             meta.append(
                 {
                     **entry,
@@ -186,7 +195,7 @@ def component_A(args):
 def _rank(method, est) -> int:
     """Retained rank of a fitted model: r_{G^c} for the k-PGM, the rank of
     sigma for the Rc-PGM (the same number, by the shared threshold)."""
-    if method == "rcpgm":
+    if method in ("rcpgm", "rcpgm_proj"):
         return int(est.rank_sigma_)
     return int(est.lam_inv_sqrt.shape[0])
 
@@ -250,7 +259,7 @@ def _sweep(name, args, outdir: Path):
     copies, grid = conf["copies"], conf["grid"]
     # The same training sets at every copy number.
     subsets = {n: stratified_subsample(ypool, n, args.seed + n) for n in grid}
-    methods = ("kpgm", "kpgm_features", "rcpgm")
+    methods = ("kpgm", "kpgm_features", "rcpgm", "rcpgm_proj")
     print(f"\n[B] {name}: d={d_raw}, l={l}, grid {grid}, copies {copies}")
 
     rows, ranks, infos = [], {}, {}
@@ -317,6 +326,14 @@ def _sweep(name, args, outdir: Path):
         ["c", "dsym", "quantity", "empirical", "status"],
         features_table,
     )
+    projection_table = projection_crossover_table(cells, infos)
+    if projection_table:
+        _write_table(
+            outdir / "componentB_crossovers_projection.csv",
+            ["c", "dsym", "pair", "quantity", "theoretical", "empirical", "status",
+             "ratio"],
+            projection_table,
+        )
     (outdir / "componentB_meta.json").write_text(
         json.dumps(
             {

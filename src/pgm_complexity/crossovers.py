@@ -343,6 +343,52 @@ def features_crossover_table(rows):
     return out
 
 
+# The Rc-PGM with prediction by projection (runs from v1.2.2) against the
+# other three realizations. Against the dense k-PGM its prediction time and
+# stored model have the thresholds of the k-PGM with explicit features, which
+# predicts and stores the same way; the other quantities are measured only.
+PROJECTION_PAIRS = (
+    ("kpgm", "dense k-PGM / Rc-PGM with projection"),
+    ("rcpgm", "Rc-PGM / Rc-PGM with projection"),
+    ("kpgm_features", "explicit features / Rc-PGM with projection"),
+)
+PROJECTION_THRESHOLDS = {"pred_mean": "feat_pred_thr", "model_bytes": "feat_model_thr"}
+
+
+def projection_crossover_table(rows, thresholds_by_c):
+    """Crossovers of each realization against the Rc-PGM with prediction by
+    projection: the training-set size at which the first realization of the
+    pair becomes more expensive and stays so up to the end of the sweep."""
+    out = []
+    for c in sorted(thresholds_by_c):
+        thr = thresholds_by_c[c]
+        cells = [r for r in rows if int(float(r["c"])) == c]
+        p = sorted((r for r in cells if r["method"] == "rcpgm_proj"), key=_n)
+        if not p:
+            continue
+        for method, pair in PROJECTION_PAIRS:
+            a = sorted((r for r in cells if r["method"] == method), key=_n)
+            if not a:
+                continue
+            N = [_n(x) for x in a]
+            for field, label, _key in METRICS:
+                emp, status = empirical_crossover(
+                    N,
+                    [float(x[field]) for x in a],
+                    [float(x[field]) for x in p],
+                    below=f"before the grid ({pair.split(' / ')[0]} costlier at every N)",
+                    above=f"beyond the grid ({pair.split(' / ')[0]} cheaper at the largest N)",
+                )
+                key = PROJECTION_THRESHOLDS.get(field) if method == "kpgm" else None
+                theo = float(thr[key]) if key and key in thr else None
+                out.append(
+                    {"c": c, "dsym": thr["dsym"], "pair": pair, "quantity": label,
+                     "theoretical": theo, "empirical": emp, "status": status,
+                     "ratio": emp / theo if emp is not None and theo else None}
+                )  # fmt: skip
+    return out
+
+
 def format_features_table(records) -> str:
     lines = [f"{'c':>2} {'d_sym':>5}  {'quantity':<27}{'empirical':>12}  note"]
     for rec in records:

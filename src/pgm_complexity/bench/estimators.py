@@ -1,4 +1,4 @@
-"""Access to the three published estimators, and the tolerance that pairs them.
+"""Access to the published estimators, and the tolerance that pairs them.
 
 Imported lazily on purpose: everything else in this package -- the datasets,
 the self-test, the figure, the thresholds -- runs without PyTorch, and only
@@ -93,6 +93,12 @@ def get_classifiers(include_cpgm=False):
     out = {
         "kpgm": lambda c, n_train=None: KPGM(n_copies=c, encoding="amplit", tol=tol),
         "rcpgm": lambda c, n_train=None: RcPGM(n_copies=c, encoding="amplit", tol=tol),
+        # The Rc-PGM trained as above, keeping the r x r class matrices M_j in
+        # the retained eigenbasis of sigma instead of the operators F_j, and
+        # predicting by projection, as the k-PGM with explicit features does.
+        "rcpgm_proj": lambda c, n_train=None: RcPGM(
+            n_copies=c, encoding="amplit", tol=tol, prediction="projection"
+        ),
         # The same k-PGM, with the spectrum of K = (W^{1/2} Y)(W^{1/2} Y)^T
         # taken from the thin SVD of W^{1/2} Y, Y the explicit feature matrix
         # (N x d_sym), instead of the dense N x N matrix: O(N d_sym^2) time
