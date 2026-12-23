@@ -330,8 +330,16 @@ def _sweep(name, args, outdir: Path):
     if projection_table:
         _write_table(
             outdir / "componentB_crossovers_projection.csv",
-            ["c", "dsym", "pair", "quantity", "theoretical", "empirical", "status",
-             "ratio"],
+            [
+                "c",
+                "dsym",
+                "pair",
+                "quantity",
+                "theoretical",
+                "empirical",
+                "status",
+                "ratio",
+            ],
             projection_table,
         )
     (outdir / "componentB_meta.json").write_text(

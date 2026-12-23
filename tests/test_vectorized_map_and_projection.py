@@ -3,7 +3,8 @@ prediction by projection (v1.2.2).
 
 1. The vectorized maps of the Rc-PGM and of the k-PGM with explicit features
    return, bit for bit, what the loops over the d_sym coordinates of v1.2.1
-   returned (reference implementations copied below).
+   returned (reference implementations copied below), and multiply only the
+   components with a nonzero exponent: min(c, d) vectorized steps.
 2. The k-PGM with explicit features computes Steps a-b in the fit and does not
    recompute them at prediction.
 3. The Rc-PGM with prediction by projection keeps V_r and the M_j, whose sizes
@@ -60,24 +61,52 @@ def _data(n, d, l, seed):
     return X, y
 
 
-@pytest.mark.parametrize("d,c", [(2, 2), (3, 4), (4, 5), (6, 3), (5, 7)])
+@pytest.mark.parametrize(
+    "d,c", [(2, 2), (3, 4), (4, 5), (6, 3), (5, 7), (10, 2), (16, 3), (10, 4)]
+)
 def test_rc_map_is_bitwise_the_loop(d, c):
     f = get_classifiers()
     X, y = _data(40, d, 3, seed=d * 10 + c)
     est = f["rcpgm"](c).fit(X, y)
     Xp = torch.nn.functional.normalize(
-        torch.cat([torch.tensor(X, dtype=torch.float64),
-                   torch.ones(len(X), 1, dtype=torch.float64)], dim=1), p=2, dim=1)
+        torch.cat(
+            [
+                torch.tensor(X, dtype=torch.float64),
+                torch.ones(len(X), 1, dtype=torch.float64),
+            ],
+            dim=1,
+        ),
+        p=2,
+        dim=1,
+    )
     assert torch.equal(est.map_batch_efficiently(Xp), _rc_loop(est, Xp))
 
 
-@pytest.mark.parametrize("d,c", [(2, 2), (3, 4), (4, 5), (6, 3), (5, 7)])
+@pytest.mark.parametrize(
+    "d,c", [(2, 2), (3, 4), (4, 5), (6, 3), (5, 7), (10, 2), (16, 3), (10, 4)]
+)
 def test_features_map_is_bitwise_the_loop(d, c):
     f = get_classifiers()
     X, y = _data(40, d, 3, seed=d * 10 + c + 1)
     est = f["kpgm_features"](c).fit(X, y)
     Xp = est.X_prime_func(X, X.shape[0])
     assert torch.equal(est._symmetric_features(Xp), _features_loop(Xp, c))
+
+
+@pytest.mark.parametrize("d,c", [(3, 2), (4, 7), (11, 4), (17, 2), (17, 3), (7, 9)])
+def test_the_map_takes_min_c_d_steps(d, c):
+    """Each coordinate has at most min(c, d) nonzero exponents, and the
+    products of the map take that many vectorized steps, not d."""
+    from qunica.classifiers.PGMHQC_gpu_cpu_dtype_Reduced_Low_Rank import (
+        sym_power_slots,
+    )
+
+    occ = []
+    for levels in combinations_with_replacement(range(d), c):
+        occ.append(tuple(np.bincount(np.asarray(levels), minlength=d)))
+    slots, top = sym_power_slots(torch.as_tensor(occ, dtype=torch.long))
+    assert slots.shape == (comb(d + c - 1, c), min(c, d))
+    assert top == c
 
 
 def test_features_steps_ab_are_kept_by_the_fit(monkeypatch):
@@ -92,7 +121,9 @@ def test_features_steps_ab_are_kept_by_the_fit(monkeypatch):
     assert calls == []
 
 
-@pytest.mark.parametrize("n,d,c,l", [(80, 3, 2, 2), (150, 3, 4, 3), (60, 4, 3, 4), (25, 3, 5, 2)])
+@pytest.mark.parametrize(
+    "n,d,c,l", [(80, 3, 2, 2), (150, 3, 4, 3), (60, 4, 3, 4), (25, 3, 5, 2)]
+)
 def test_projection_variant(n, d, c, l):
     f = get_classifiers()
     X, y = _data(n, d, l, seed=n + c)
@@ -112,8 +143,16 @@ def test_projection_variant(n, d, c, l):
     # Completion term of the Rc-PGM: (1/l) |P_ker z|^2, the same for every class.
     Xp = pr.map_batch_efficiently(
         torch.nn.functional.normalize(
-            torch.cat([torch.tensor(Xt, dtype=torch.float64),
-                       torch.ones(len(Xt), 1, dtype=torch.float64)], dim=1), p=2, dim=1)
+            torch.cat(
+                [
+                    torch.tensor(Xt, dtype=torch.float64),
+                    torch.ones(len(Xt), 1, dtype=torch.float64),
+                ],
+                dim=1,
+            ),
+            p=2,
+            dim=1,
+        )
     )
     proj = (Xp @ pr.V_).pow(2).sum(dim=1)
     completion = ((Xp.pow(2).sum(dim=1) - proj) / l).numpy()[:, None]
@@ -122,7 +161,9 @@ def test_projection_variant(n, d, c, l):
     # those of the projection.
     raw_ft = ft._scores(ft.X_prime_func(Xt, Xt.shape[0]))
     np.testing.assert_allclose(s_pr, raw_ft, rtol=1e-7, atol=1e-9)
-    np.testing.assert_allclose(s_ft, s_pr / s_pr.sum(axis=1, keepdims=True), rtol=1e-7, atol=1e-9)
+    np.testing.assert_allclose(
+        s_ft, s_pr / s_pr.sum(axis=1, keepdims=True), rtol=1e-7, atol=1e-9
+    )
     assert np.array_equal(pr.predict(Xt), rc.predict(Xt))
     assert np.array_equal(pr.predict(Xt), ft.predict(Xt))
 

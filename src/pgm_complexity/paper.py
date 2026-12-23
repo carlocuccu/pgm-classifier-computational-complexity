@@ -103,16 +103,18 @@ def b_summary(b_runs):
     return summary
 
 
+A_METHODS = ("kpgm", "kpgm_features", "rcpgm", "rcpgm_proj")
+
+
 def component_a_table(a, a_meta) -> str:
     dsym = {m["dataset"]: m["dsym"] for m in a_meta["meta"]}
     lines = []
     for name in ORDER:
         if ("kpgm", name) not in a:
             continue
-        # Dense k-PGM, k-PGM with explicit features (runs from v1.2.0), Rc-PGM.
-        group = [
-            a[(m, name)] for m in ("kpgm", "kpgm_features", "rcpgm") if (m, name) in a
-        ]
+        # Dense k-PGM, k-PGM with explicit features (runs from v1.2.0), Rc-PGM,
+        # Rc-PGM with prediction by projection (runs from v1.2.2).
+        group = [a[(m, name)] for m in A_METHODS if (m, name) in a]
         cells = []
         for field, formatter in (
             ("fit_mean", fmt_time),
@@ -174,6 +176,33 @@ def component_a_report(a, a_meta) -> None:
             ]
             print(f"  {name:<16}" + "".join(f"{x:>12.4g}" for x in ratios))
 
+    if any(("rcpgm_proj", name) in a for name in ORDER):
+        print(
+            "\nRatios Rc-PGM with prediction by projection / Rc-PGM and / k-PGM "
+            "with explicit features\n(>1: the projection is the more expensive):"
+        )
+        print(
+            f"  {'dataset':<16}{'tr. / Rc':>12}{'pred. / Rc':>12}{'model / Rc':>12}"
+            f"{'tr. / feat':>12}{'pred. / feat':>14}{'model / feat':>14}"
+        )
+        for name in ORDER:
+            if ("rcpgm_proj", name) not in a:
+                continue
+            p_, r, f = (
+                a[("rcpgm_proj", name)],
+                a[("rcpgm", name)],
+                a[("kpgm_features", name)],
+            )
+            fields = ("fit_mean", "pred_mean", "model_bytes")
+            ratios = [float(p_[x]) / float(r[x]) for x in fields] + [
+                float(p_[x]) / float(f[x]) for x in fields
+            ]
+            print(
+                f"  {name:<16}"
+                + "".join(f"{x:>12.4g}" for x in ratios[:4])
+                + "".join(f"{x:>14.4g}" for x in ratios[4:])
+            )
+
     print("\nEquivalence check (argmax agreement with the Rc-PGM):")
     for m in a_meta["meta"]:
         extra = (
@@ -181,6 +210,8 @@ def component_a_report(a, a_meta) -> None:
             if "argmax_agreement_features" in m
             else ""
         )
+        if "argmax_agreement_projection" in m:
+            extra += f"   projection {m['argmax_agreement_projection']:.6f}"
         print(f"  {m['dataset']:<16}dense {m['argmax_agreement']:.6f}{extra}")
 
     env = a_meta["env"]
@@ -253,11 +284,7 @@ def _component_b_dataset(name, b, b_meta) -> None:
     print("-" * 78)
 
     infos = _thresholds_by_c(b, b_meta)
-    methods = [
-        m
-        for m in ("kpgm", "kpgm_features", "rcpgm")
-        if any(r["method"] == m for r in b)
-    ]
+    methods = [m for m in A_METHODS if any(r["method"] == m for r in b)]
 
     print("\nFitted log-log slopes (exponent of N), full sweep / upper half:")
     print(f"  {'c':>2} {'quantity':<18}" + "".join(f"{m:>18}" for m in methods))
@@ -299,6 +326,22 @@ def _component_b_dataset(name, b, b_meta) -> None:
     print("which the former becomes, and stays, the more expensive; no threshold:")
     print("the two differ by constants the cost model does not determine):")
     print(format_features_table(features_crossover_table(b)))
+
+    if "rcpgm_proj" in methods:
+        from pgm_complexity.crossovers import projection_crossover_table
+
+        print("\nCrossovers of the Rc-PGM with prediction by projection against the")
+        print("other three (N at which the first of the pair becomes, and stays, the")
+        print("more expensive; thresholds against the dense k-PGM, those of the k-PGM")
+        print("with explicit features, Proposition 6):")
+        for row in projection_crossover_table(b, infos):
+            emp = "" if row["empirical"] is None else f"{row['empirical']:.0f}"
+            thr = "" if row["theoretical"] is None else f"{row['theoretical']:.0f}"
+            ratio = "" if row["ratio"] is None else f"{row['ratio']:.2f}"
+            print(
+                f"  c={row['c']:<2} {row['pair']:<44} {row['quantity']:<27}"
+                f" N*={thr:>7} emp={emp:>7} ratio={ratio:>5}  {row['status']}"
+            )
 
     print("\nTraining time at the largest N of the sweep, relative to the Rc-PGM:")
     for c in sorted(infos):

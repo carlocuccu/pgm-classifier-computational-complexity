@@ -5,6 +5,7 @@ from typing import Literal, Optional
 import numpy as np
 import torch
 from sklearn.base import BaseEstimator, ClassifierMixin
+from .PGMHQC_gpu_cpu_dtype_Reduced_Low_Rank import sym_power_slots
 
 __all__ = ["KPGM"]
 
@@ -287,10 +288,11 @@ class KPGM(BaseEstimator, ClassifierMixin):
 
         The occupation sequences and factors come from the fit (Steps a-b).
         The powers x_t ** k, k = 0..c, are formed once, and the products are
-        accumulated over the d components for all the d_sym coordinates at
-        once, starting from the factor and multiplying the components in
-        order, as the loop over the coordinates did; a zero exponent
-        multiplies by exactly 1, so the result is bit for bit the same."""
+        accumulated for all the d_sym coordinates at once, starting from the
+        factor and multiplying, in increasing order of t, only the components
+        with a nonzero exponent, at most min(c, d) per coordinate, as the loop
+        over the coordinates did (`sym_power_slots`); the padding multiplies
+        by exactly 1, so the result is bit for bit the same."""
         n = X_prime.shape[0]
         basis = getattr(self, "_sym_occupations", None)
         if not basis or len(basis[0]) != X_prime.shape[1]:
@@ -298,16 +300,24 @@ class KPGM(BaseEstimator, ClassifierMixin):
             self._sym_basis(X_prime.shape[1])
         exponents = torch.as_tensor(self._sym_occupations, dtype=torch.long,
                                     device=X_prime.device)     # d_sym x d
-        top = int(exponents.max().item()) if exponents.numel() else 0
-        # Each power is taken on the column, as in the loop, so that the same
-        # kernel produces the same bits.
-        powers = torch.stack(
-            [torch.stack([X_prime[:, t] ** k for k in range(top + 1)], dim=1)
-             for t in range(X_prime.shape[1])], dim=1)
+        slots, top = sym_power_slots(exponents)
         Y = torch.as_tensor(self._sym_factors, dtype=X_prime.dtype,
                             device=X_prime.device).expand(n, -1).clone()
-        for t in range(exponents.shape[1]):
-            Y = Y * powers[:, t, :][:, exponents[:, t]]
+        # Each power is taken on the column, as in the loop, so that the same
+        # kernel produces the same bits.
+        if slots.shape[1] < X_prime.shape[1]:
+            # c < d: the c nonzero exponents of each coordinate.
+            powers = torch.stack(
+                [X_prime[:, t] ** k
+                 for t in range(X_prime.shape[1]) for k in range(top + 1)], dim=1)
+            for s in range(slots.shape[1]):
+                Y = Y * powers[:, slots[:, s]]
+        else:
+            # c >= d: every component (a zero exponent multiplies by 1).
+            for t in range(X_prime.shape[1]):
+                powers_t = torch.stack(
+                    [X_prime[:, t] ** k for k in range(top + 1)], dim=1)
+                Y = Y * powers_t[:, exponents[:, t]]
         return Y
 
     def _sample_weights(self, y_int):

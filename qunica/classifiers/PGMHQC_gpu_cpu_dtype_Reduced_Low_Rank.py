@@ -7,6 +7,29 @@ from torch.nn.functional import normalize
 from itertools import combinations_with_replacement
 from math import factorial
 
+def sym_power_slots(exponents):
+    """The powers that make up each coordinate of the reduced representation.
+
+    `exponents` is the d_sym x d integer tensor of the occupation sequences
+    (n_1, ..., n_d), one per coordinate. Returns (slots, top): `slots` is a
+    d_sym x s integer tensor whose row i lists, in increasing order of the
+    component t, the columns t * (top + 1) + n_t of the table of powers for
+    the components with n_t > 0, padded with the column of X[:, 0] ** 0 = 1;
+    `top` is the largest exponent. s is the largest number of nonzero
+    exponents, min(c, d): the products take s vectorized steps instead of d,
+    and multiplying by the padding, exactly 1, leaves the bits unchanged."""
+    d_sym, d = exponents.shape
+    top = int(exponents.max().item()) if exponents.numel() else 0
+    nonzero = exponents > 0
+    width = int(nonzero.sum(dim=1).max().item()) if d_sym else 0
+    t = torch.arange(d, device=exponents.device).expand(d_sym, d)
+    # Components with a nonzero exponent first, each group in increasing t.
+    order = torch.argsort(torch.where(nonzero, t, t + d), dim=1)[:, :width]
+    k = exponents.gather(1, order)
+    slots = torch.where(k > 0, order * (top + 1) + k, torch.zeros_like(k))
+    return slots, top
+
+
 class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
     """The Pretty Good Measurement (PGM) - Helstrom Quantum Centroid (HQC) classifier is a 
     quantum-inspired supervised classification approach for data with multiple classes.
@@ -174,29 +197,38 @@ class PGMHQC_gpu_cpu_dtype(BaseEstimator, ClassifierMixin):
 
         Coordinate i is multinomial_factors[i] * prod_j X[:, j] ** n_j, with
         (n_1, ..., n_d) the i-th occupation sequence. The powers X[:, j] ** k,
-        k = 0..c, are formed once, and the products are accumulated over the d
-        components for all the d_sym coordinates at once: d vectorized steps
-        of N x d_sym operations each, instead of a loop over the d_sym
-        coordinates. The factors are multiplied in the same order as in the
-        loop (component 0 to d-1, then the normalisation factor), and a zero
-        exponent multiplies by exactly 1, so the result is bit for bit that of
-        the loop. Direct integer powers keep the sign of negative components
-        raised to odd exponents and map 0**0 to 1.
+        k = 0..c, are formed once, and the products are accumulated for all
+        the d_sym coordinates at once. A coordinate has at most min(c, d)
+        components with a nonzero exponent; the products are taken over these
+        only (min(c, d) vectorized steps of N x d_sym operations, see
+        `sym_power_slots`), in increasing order of the component, then the
+        normalisation factor, as in the loop over the coordinates, so the
+        result is bit for bit that of the loop. Direct integer powers keep the
+        sign of negative components raised to odd exponents and map 0**0 to 1.
         """
         batch_size = X.shape[0]
         exponents = torch.as_tensor(self.occupation_numbers, dtype=torch.long,
                                     device=X.device)          # dsym x d
-        top = int(exponents.max().item()) if exponents.numel() else 0
-        # powers[:, j, k] = X[:, j] ** k
+        slots, top = sym_power_slots(exponents)
+        X_sym = torch.ones((batch_size, slots.shape[0]), dtype=X.dtype,
+                           device=X.device)
         # Each power is taken on the column X[:, j], as in the loop, so that
         # the same kernel produces the same bits.
-        powers = torch.stack(
-            [torch.stack([torch.pow(X[:, j], k) for k in range(top + 1)], dim=1)
-             for j in range(X.shape[1])], dim=1)
-        X_sym = torch.ones((batch_size, exponents.shape[0]), dtype=X.dtype,
-                           device=X.device)
-        for j in range(self.d):
-            X_sym = X_sym * powers[:, j, :][:, exponents[:, j]]
+        if slots.shape[1] < X.shape[1]:
+            # c < d: the min(c, d) = c nonzero exponents of each coordinate,
+            # from the table powers[:, j * (top + 1) + k] = X[:, j] ** k.
+            powers = torch.stack(
+                [torch.pow(X[:, j], k)
+                 for j in range(X.shape[1]) for k in range(top + 1)], dim=1)
+            for s in range(slots.shape[1]):
+                X_sym = X_sym * powers[:, slots[:, s]]
+        else:
+            # c >= d: every component, min(c, d) = d steps, each from the
+            # powers of one component (a zero exponent multiplies by 1).
+            for j in range(X.shape[1]):
+                powers_j = torch.stack(
+                    [torch.pow(X[:, j], k) for k in range(top + 1)], dim=1)
+                X_sym = X_sym * powers_j[:, exponents[:, j]]
         factors = torch.as_tensor(self.multinomial_factors, dtype=X.dtype,
                                   device=X.device)
         return factors * X_sym

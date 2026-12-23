@@ -2,7 +2,8 @@
 
 One figure per dataset and copy number of the sweep. The crossover marked on it is the one
 of `crossovers.py`, between the dense k-PGM and the Rc-PGM; the k-PGM from
-explicit features is drawn alongside.
+explicit features and the Rc-PGM with prediction by projection are drawn
+alongside. Runs without the latter draw the other three.
 """
 
 from __future__ import annotations
@@ -90,6 +91,7 @@ def plot_B(rows, info, outdir=None, suffix="", dataset=None):
             ("kpgm", "k-PGM (dense)", "#C00000", "o-"),
             ("kpgm_features", "k-PGM (explicit features)", "#E69F00", "s--"),
             ("rcpgm", "Rc-PGM", "#1E7B34", "o-"),
+            ("rcpgm_proj", "Rc-PGM (projection)", "#6A3D9A", "^:"),
         ):
             xs, ys = series(method, attr)
             if xs:
@@ -155,6 +157,7 @@ def plot_B_grid(groups, outdir=None):
         ("kpgm", "k-PGM (dense)", "#C00000", "o-"),
         ("kpgm_features", "k-PGM (explicit features)", "#E69F00", "s--"),
         ("rcpgm", "Rc-PGM", "#1E7B34", "o-"),
+        ("rcpgm_proj", "Rc-PGM (projection)", "#6A3D9A", "^:"),
     )
     columns = (
         ("fit_mean", "training time [s]", "tr_time_thr"),
@@ -211,7 +214,7 @@ def plot_B_grid(groups, outdir=None):
         handles,
         labels,
         loc="upper center",
-        ncol=5,
+        ncol=3,
         fontsize=5.5,
         frameon=False,
         handlelength=2.2,

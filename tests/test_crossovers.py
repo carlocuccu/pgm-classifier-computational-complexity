@@ -343,7 +343,12 @@ def test_component_a_reads_the_copy_numbers_of_pgm_select(synthetic, tmp_path):
     with open(tmp_path / "out" / "componentA.csv") as fh:
         rows = list(csv.DictReader(fh))
     assert {(r["dataset"], r["c"]) for r in rows} == {("iris", "2"), ("haberman", "1")}
-    assert {r["method"] for r in rows} == {"kpgm", "kpgm_features", "rcpgm", "rcpgm_proj"}
+    assert {r["method"] for r in rows} == {
+        "kpgm",
+        "kpgm_features",
+        "rcpgm",
+        "rcpgm_proj",
+    }
     meta = json.loads((tmp_path / "out" / "componentA_meta.json").read_text())
     for m in meta["meta"]:
         assert m["argmax_agreement"] == m["argmax_agreement_features"] == 1.0
