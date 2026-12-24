@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pgm-complexity"
-version = "1.2.1"
+version = "1.2.2"
 description = "Complexity analysis and benchmarks of three quantum-inspired PGM classifiers, with byte-exact dataset reconstruction from public sources."
 readme = "README.md"
 license = { file = "LICENSE" }
