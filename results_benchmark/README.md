@@ -83,5 +83,10 @@ depend on:
 Against the runs of `v1.2.1-rc1`, kept at tag `v1.2.1`, the accuracies and the
 stored models of the three realizations measured there are identical, and the
 timings of the dense k-PGM agree within the run-to-run dispersion.
+The threshold of the training memory of the k-PGM from explicit features
+(`feat_mem_thr`), which counts the class matrices `M_j`, was added afterwards
+to the metadata, and the training-memory rows of
+`componentB_crossovers_dense_features.csv` were recomputed with it from the
+same measurements, which are unchanged.
 `tests/test_deposited_results.py` recomputes every threshold and every
 crossover table from the files.
