@@ -35,7 +35,7 @@ recorded in `requirements-repro.txt` at tag `v1.0.1`.
 
 | item | value |
 |---|---|
-| code | tag `v1.2.1-rc1`, commit `1509a2f`, for every run |
+| code | tag `v1.2.2-rc2`, commit `b23f461`, for Components A and B; tag `v1.2.1-rc1`, commit `1509a2f`, for `pgm select` and `pgm diag povm` |
 | `--threads` | 1 (BLAS and OpenMP pinned before numpy and torch are imported) |
 | `pgm select` | stratified 5-fold CV on the training set, 10 repetitions, one-standard-error rule, `c = 1 … 9` |
 | `--reps`, Component A | 5 timed repetitions after one warm-up |

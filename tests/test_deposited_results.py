@@ -18,7 +18,7 @@ import json
 import pytest
 
 DATASETS = ["skin", "magic", "pendigits", "letter"]
-METHODS = ["kpgm", "kpgm_features", "rcpgm"]
+METHODS = ["kpgm", "kpgm_features", "rcpgm", "rcpgm_proj"]
 TABLE8 = ["balance-scale", "haberman", "iris", "led7", "ecoli", "car"]
 PAIRS = 3
 QUANTITIES = 4
@@ -132,7 +132,7 @@ def test_component_a_ran_at_the_selected_copy_numbers(results):
 
 
 def test_component_a_classifiers_agree(results):
-    """The three realizations of the k-PGM are one classifier: the same test
+    """The four realizations of the k-PGM are one classifier: the same test
     labels, hence the same accuracy, on every dataset of Table 8."""
     groups = [by_method(results["a"], m) for m in METHODS]
     names = [x["dataset"] for x in groups[0]]
@@ -142,6 +142,7 @@ def test_component_a_classifiers_agree(results):
     for m in results["a_meta"]["meta"]:
         assert m["argmax_agreement"] == 1.0, m["dataset"]
         assert m["argmax_agreement_features"] == 1.0, m["dataset"]
+        assert m["argmax_agreement_projection"] == 1.0, m["dataset"]
 
 
 def _check_implementation_memory_threshold(recorded, recomputed):
@@ -210,9 +211,9 @@ def test_component_b_swept_every_dataset_of_the_configuration(results):
         for c in meta["copies"]:
             # The subsets are stratified: each class gets its share of N,
             # rounded and at least one, so a size may differ from the grid
-            # point by up to l; the three realizations see the same subset.
+            # point by up to l; the four realizations see the same subset.
             sizes = [[_n(r) for r in by_method(b, m, c)] for m in METHODS]
-            assert sizes[0] == sizes[1] == sizes[2], (name, c)
+            assert all(s == sizes[0] for s in sizes), (name, c)
             assert len(sizes[0]) == len(meta["grid"]), (name, c)
             for n, point in zip(sizes[0], meta["grid"], strict=True):
                 assert abs(n - point) <= meta["l"], (name, c, n, point)
@@ -248,7 +249,7 @@ def test_component_b_thresholds_follow_from_the_code(results, harness, name, c):
 
 
 def test_the_classifiers_agree_where_n_exceeds_dsym(results, harness):
-    """The three realizations are one classifier. Where N < d_sym the spectrum
+    """The four realizations are one classifier. Where N < d_sym the spectrum
     has eigenvalues at the threshold and a few test labels may differ; the
     deposited runs have two such cells, both on Skin Segmentation (N = 25 at
     c = 6 and 7)."""
@@ -295,6 +296,30 @@ def test_the_crossover_tables_follow_from_the_measurements(results, name):
                 assert new["empirical"] == pytest.approx(float(old["empirical"]))
 
 
+@pytest.mark.parametrize("name", DATASETS)
+def test_the_projection_table_follows_from_the_measurements(results, name):
+    """The Rc-PGM with prediction by projection against the other three
+    realizations: three pairs, four quantities, every copy number."""
+    from pgm_complexity.crossovers import projection_crossover_table
+    from pgm_complexity.paper import _thresholds_by_c
+
+    b, meta = results["b_runs"][name]
+    table = projection_crossover_table(b, _thresholds_by_c(b, meta))
+    deposited = _rows(
+        results["dir"] / "componentB" / name / "componentB_crossovers_projection.csv"
+    )
+    assert len(table) == len(deposited) == 3 * QUANTITIES * len(meta["copies"])
+    for new, old in zip(table, deposited, strict=True):
+        assert (str(new["c"]), new["pair"], new["quantity"]) == (
+            old["c"],
+            old["pair"],
+            old["quantity"],
+        )
+        assert new["status"] == old["status"], (name, new["c"], new["pair"])
+        if new["empirical"] is not None:
+            assert new["empirical"] == pytest.approx(float(old["empirical"]))
+
+
 def test_the_summary_follows_from_the_measurements(results):
     from pgm_complexity.paper import b_summary
 
@@ -336,6 +361,24 @@ def test_the_feature_model_is_set_by_the_retained_rank(results, name, c):
         assert r <= min(_n(row), ds)
         floats = int(row["model_bytes"]) / 8
         assert ds * r + l * r * r <= floats <= ds * r + l * r * r + 2 * (ds + r) + l
+
+
+@pytest.mark.parametrize(("name", "c"), _cases())
+def test_the_projection_model_is_a_basis_and_l_small_matrices(results, name, c):
+    """The Rc-PGM with prediction by projection stores a d_sym x r basis and l
+    matrices r x r, with r the rank retained by its own fit (r <= d_sym). With
+    r close to d_sym this exceeds the l densities of the Rc-PGM by about
+    d_sym r, which the runs show at small c."""
+    b, meta = results["b_runs"][name]
+    ds, l = meta["thresholds"][str(c)]["dsym"], meta["l"]
+    for row in by_method(b, "rcpgm_proj", c):
+        floats = int(row["model_bytes"]) / 8
+        fits = [
+            r
+            for r in range(1, min(_n(row), ds) + 1)
+            if ds * r + l * r * r <= floats <= ds * r + l * r * r + 2 * (ds + r) + l
+        ]
+        assert fits, (name, c, _n(row))
 
 
 @pytest.mark.parametrize(("name", "c"), _cases())

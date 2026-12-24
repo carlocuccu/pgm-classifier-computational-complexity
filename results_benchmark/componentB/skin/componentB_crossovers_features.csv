@@ -1,25 +1,25 @@
 c,dsym,quantity,empirical,status
-2,10,training time,2031.4094670207305,crossed
-2,10,training memory (peak RSS),1409.3475254759514,crossed
-2,10,prediction time,4475.256269651325,crossed
+2,10,training time,2088.733003639716,crossed
+2,10,training memory (peak RSS),5000.000000000004,crossed
+2,10,prediction time,,before the grid (k-PGM with explicit features costlier at every N)
 2,10,stored model,,before the grid (k-PGM with explicit features costlier at every N)
-3,20,training time,193.80194088274743,crossed
+3,20,training time,491.0603164330609,crossed
 3,20,training memory (peak RSS),,before the grid (k-PGM with explicit features costlier at every N)
-3,20,prediction time,,before the grid (k-PGM with explicit features costlier at every N)
+3,20,prediction time,,beyond the grid (k-PGM with explicit features cheaper at the largest N)
 3,20,stored model,39.22884507290889,crossed
-4,35,training time,,before the grid (k-PGM with explicit features costlier at every N)
-4,35,training memory (peak RSS),,beyond the grid (k-PGM with explicit features cheaper at the largest N)
-4,35,prediction time,39.34376723534581,crossed
+4,35,training time,215.14922760317896,crossed
+4,35,training memory (peak RSS),,before the grid (k-PGM with explicit features costlier at every N)
+4,35,prediction time,29.978113450178288,crossed
 4,35,stored model,107.43253029555103,crossed
-5,56,training time,,before the grid (k-PGM with explicit features costlier at every N)
-5,56,training memory (peak RSS),,beyond the grid (k-PGM with explicit features cheaper at the largest N)
-5,56,prediction time,,before the grid (k-PGM with explicit features costlier at every N)
+5,56,training time,88.85811655740024,crossed
+5,56,training memory (peak RSS),,before the grid (k-PGM with explicit features costlier at every N)
+5,56,prediction time,313.89319206063476,crossed
 5,56,stored model,532.8667623435854,crossed
-6,84,training time,,before the grid (k-PGM with explicit features costlier at every N)
-6,84,training memory (peak RSS),499.99999999999983,crossed
-6,84,prediction time,73.46111391351046,crossed
+6,84,training time,68.38739656179295,crossed
+6,84,training memory (peak RSS),1749.9999999999995,crossed
+6,84,prediction time,1506.0234877391474,crossed
 6,84,stored model,1144.489928528889,crossed
-7,120,training time,,before the grid (k-PGM with explicit features costlier at every N)
-7,120,training memory (peak RSS),,before the grid (k-PGM with explicit features costlier at every N)
-7,120,prediction time,302.9788109804576,crossed
+7,120,training time,79.86496211132159,crossed
+7,120,training memory (peak RSS),49.99999999999999,crossed
+7,120,prediction time,4070.7485112001445,crossed
 7,120,stored model,4625.5150732114425,crossed

@@ -5,7 +5,7 @@
     "cpu_count": 64,
     "threads": 1,
     "numpy": "2.5.2",
-    "timestamp": "2026-12-19 16:05:16",
+    "timestamp": "2026-12-23 14:07:36",
     "base_tol": 1e-10,
     "torch": "2.13.0+cu130"
   },
@@ -19,7 +19,8 @@
   "methods": [
     "kpgm",
     "kpgm_features",
-    "rcpgm"
+    "rcpgm",
+    "rcpgm_proj"
   ],
   "thresholds": {
     "2": {

@@ -1,0 +1,37 @@
+c,dsym,pair,quantity,theoretical,empirical,status,ratio
+2,66,dense k-PGM / Rc-PGM with projection,training time,,166.73687503193463,crossed,
+2,66,dense k-PGM / Rc-PGM with projection,training memory (peak RSS),,,before the grid (dense k-PGM costlier at every N),
+2,66,dense k-PGM / Rc-PGM with projection,prediction time,161.55882352941177,166.52996769568273,crossed,1.0307698710455513
+2,66,dense k-PGM / Rc-PGM with projection,stored model,150.88235294117646,137.17425146277975,crossed,0.9091470857182284
+2,66,Rc-PGM / Rc-PGM with projection,training time,,,before the grid (Rc-PGM costlier at every N),
+2,66,Rc-PGM / Rc-PGM with projection,training memory (peak RSS),,,beyond the grid (Rc-PGM cheaper at the largest N),
+2,66,Rc-PGM / Rc-PGM with projection,prediction time,,274.65439583094656,crossed,
+2,66,Rc-PGM / Rc-PGM with projection,stored model,,,beyond the grid (Rc-PGM cheaper at the largest N),
+2,66,explicit features / Rc-PGM with projection,training time,,,before the grid (explicit features costlier at every N),
+2,66,explicit features / Rc-PGM with projection,training memory (peak RSS),,4951.91682863629,crossed,
+2,66,explicit features / Rc-PGM with projection,prediction time,,,before the grid (explicit features costlier at every N),
+2,66,explicit features / Rc-PGM with projection,stored model,,,beyond the grid (explicit features cheaper at the largest N),
+3,286,dense k-PGM / Rc-PGM with projection,training time,,403.4120881623818,crossed,
+3,286,dense k-PGM / Rc-PGM with projection,training memory (peak RSS),,,before the grid (dense k-PGM costlier at every N),
+3,286,dense k-PGM / Rc-PGM with projection,prediction time,609.3224043715848,473.6135280434754,crossed,0.7772790310113895
+3,286,dense k-PGM / Rc-PGM with projection,stored model,592.1311475409836,544.0098415561906,crossed,0.9187320137023152
+3,286,Rc-PGM / Rc-PGM with projection,training time,,5897.90836377812,crossed,
+3,286,Rc-PGM / Rc-PGM with projection,training memory (peak RSS),,15294.319625076278,crossed,
+3,286,Rc-PGM / Rc-PGM with projection,prediction time,,,before the grid (Rc-PGM costlier at every N),
+3,286,Rc-PGM / Rc-PGM with projection,stored model,,,before the grid (Rc-PGM costlier at every N),
+3,286,explicit features / Rc-PGM with projection,training time,,158.26826781698688,crossed,
+3,286,explicit features / Rc-PGM with projection,training memory (peak RSS),,,beyond the grid (explicit features cheaper at the largest N),
+3,286,explicit features / Rc-PGM with projection,prediction time,,,beyond the grid (explicit features cheaper at the largest N),
+3,286,explicit features / Rc-PGM with projection,stored model,,,beyond the grid (explicit features cheaper at the largest N),
+4,1001,dense k-PGM / Rc-PGM with projection,training time,,1215.8337247919258,crossed,
+4,1001,dense k-PGM / Rc-PGM with projection,training memory (peak RSS),,499.99999999999983,crossed,
+4,1001,dense k-PGM / Rc-PGM with projection,prediction time,1765.59900990099,1003.1024312524652,crossed,0.5681371736319202
+4,1001,dense k-PGM / Rc-PGM with projection,stored model,1738.3440594059407,1624.1232258878845,crossed,0.93429331040652
+4,1001,Rc-PGM / Rc-PGM with projection,training time,,,before the grid (Rc-PGM costlier at every N),
+4,1001,Rc-PGM / Rc-PGM with projection,training memory (peak RSS),,,before the grid (Rc-PGM costlier at every N),
+4,1001,Rc-PGM / Rc-PGM with projection,prediction time,,,before the grid (Rc-PGM costlier at every N),
+4,1001,Rc-PGM / Rc-PGM with projection,stored model,,,before the grid (Rc-PGM costlier at every N),
+4,1001,explicit features / Rc-PGM with projection,training time,,692.3467655056742,crossed,
+4,1001,explicit features / Rc-PGM with projection,training memory (peak RSS),,499.99999999999983,crossed,
+4,1001,explicit features / Rc-PGM with projection,prediction time,,,beyond the grid (explicit features cheaper at the largest N),
+4,1001,explicit features / Rc-PGM with projection,stored model,,,beyond the grid (explicit features cheaper at the largest N),
