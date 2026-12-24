@@ -187,7 +187,7 @@ def test_component_a_thresholds_follow_from_the_code(results, harness):
                 row["dataset"],
                 key,
             )
-        for key in ("feat_tr_thr", "feat_pred_thr", "feat_model_thr"):
+        for key in ("feat_tr_thr", "feat_mem_thr", "feat_pred_thr", "feat_model_thr"):
             assert recomputed[key] == pytest.approx(recorded[key]), (
                 row["dataset"],
                 key,
@@ -241,6 +241,7 @@ def test_component_b_thresholds_follow_from_the_code(results, harness, name, c):
         "pred_thr",
         "model_thr",
         "feat_tr_thr",
+        "feat_mem_thr",
         "feat_pred_thr",
         "feat_model_thr",
     ):

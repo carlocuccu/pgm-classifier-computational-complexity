@@ -35,7 +35,7 @@ CROSSED = "crossed"
 # quantities, with the thresholds of the feat_* keys of `thresholds()`.
 DENSE_FEATURES_METRICS = (
     ("fit_mean", "training time", "feat_tr_thr"),
-    ("fit_rss_peak", "training memory (peak RSS)", "feat_tr_thr"),
+    ("fit_rss_peak", "training memory (peak RSS)", "feat_mem_thr"),
     ("pred_mean", "prediction time", "feat_pred_thr"),
     ("model_bytes", "stored model", "feat_model_thr"),
 )

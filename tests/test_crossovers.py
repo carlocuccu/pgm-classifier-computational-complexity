@@ -140,7 +140,7 @@ def test_dense_features_table_sets_the_crossover_against_its_threshold():
             rows.append(_row("kpgm_features", n, c, **dict.fromkeys(
                 ("fit_mean", "fit_rss_peak", "pred_mean", "model_bytes"), float(n))))  # fmt: skip
     thr = {
-        c: {"dsym": 10 * c, "feat_tr_thr": 150.0, "feat_pred_thr": 200.0,
+        c: {"dsym": 10 * c, "feat_tr_thr": 150.0, "feat_mem_thr": 180.0, "feat_pred_thr": 200.0,
             "feat_model_thr": 100.0}
         for c in (2, 3)
     }  # fmt: skip

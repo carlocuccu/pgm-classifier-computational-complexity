@@ -179,7 +179,14 @@ k-PGM when `N` exceeds the threshold
 | prediction time | `(d · d_sym + l · d_sym²) / (d + r_{G^c})` |
 | stored model | `l · d_sym² / (d + r_{G^c})` |
 
-Each condition holds beyond a single threshold. Its value is exact for the
+Against the dense k-PGM, the k-PGM with explicit features has the thresholds
+`feat_tr_thr = d_sym` (training time), `feat_mem_thr`, the positive root of
+`N² − d_sym N − l r²` (training memory, with the `l` class matrices `M_j` of
+its fit; `d_sym (1 + √(1 + 4l)) / 2` at full rank), `feat_pred_thr =
+d_sym + l r² / (d + r)` (prediction time) and `feat_model_thr =
+(d_sym r + l r²) / (d + r)` (stored model).
+
+The conditions of the Rc-PGM hold beyond a single threshold. Its value is exact for the
 unit-constant costs and is an estimate for an actual implementation, whose
 constants move it but not its order of growth; the measured crossovers of
 Component B are set against it. Table 7 reports the training-time,

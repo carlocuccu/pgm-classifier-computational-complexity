@@ -31,6 +31,7 @@
       "pred_thr": 3595.5,
       "model_thr": 3580.2,
       "feat_tr_thr": 153.0,
+      "feat_mem_thr": 860.3917335959093,
       "feat_pred_thr": 3733.2,
       "feat_model_thr": 3717.9
     },
@@ -42,6 +43,7 @@
       "pred_thr": 25933.608280254775,
       "model_thr": 25916.12101910828,
       "feat_tr_thr": 969.0,
+      "feat_mem_thr": 5225.912263239719,
       "feat_pred_thr": 24584.976645435243,
       "feat_model_thr": 24567.489384288747
     }

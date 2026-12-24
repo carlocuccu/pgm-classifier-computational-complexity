@@ -24,27 +24,27 @@ skin,3,2,7,120,dense k-PGM / Rc-PGM,training memory (peak RSS),14521.98320020089
 skin,3,2,7,120,dense k-PGM / Rc-PGM,prediction time,281.53846153846155,183.38576095880194,crossed,0.6513701891979303
 skin,3,2,7,120,dense k-PGM / Rc-PGM,stored model,276.9230769230769,421.5242962802889,crossed,1.5221710699010433
 skin,3,2,2,10,dense k-PGM / explicit features,training time,10.0,108.71801531797293,crossed,10.871801531797292
-skin,3,2,2,10,dense k-PGM / explicit features,training memory (peak RSS),10.0,,before the grid (dense k-PGM costlier than the explicit features at every N),
+skin,3,2,2,10,dense k-PGM / explicit features,training memory (peak RSS),20.0,,before the grid (dense k-PGM costlier than the explicit features at every N),
 skin,3,2,2,10,dense k-PGM / explicit features,prediction time,24.285714285714285,48.93761329086085,crossed,2.015078194329565
 skin,3,2,2,10,dense k-PGM / explicit features,stored model,21.428571428571427,,before the grid (dense k-PGM costlier than the explicit features at every N),
 skin,3,2,3,20,dense k-PGM / explicit features,training time,20.0,121.09033126301152,crossed,6.054516563150576
-skin,3,2,3,20,dense k-PGM / explicit features,training memory (peak RSS),20.0,999.9999999999998,crossed,49.999999999999986
+skin,3,2,3,20,dense k-PGM / explicit features,training memory (peak RSS),40.0,999.9999999999998,crossed,24.999999999999993
 skin,3,2,3,20,dense k-PGM / explicit features,prediction time,53.333333333333336,91.31542076588251,crossed,1.7121641393602969
 skin,3,2,3,20,dense k-PGM / explicit features,stored model,50.0,36.010981131630395,crossed,0.7202196226326079
 skin,3,2,4,35,dense k-PGM / explicit features,training time,35.0,139.97946445412705,crossed,3.9994132701179157
-skin,3,2,4,35,dense k-PGM / explicit features,training memory (peak RSS),35.0,999.9999999999998,crossed,28.571428571428566
+skin,3,2,4,35,dense k-PGM / explicit features,training memory (peak RSS),70.0,999.9999999999998,crossed,14.285714285714283
 skin,3,2,4,35,dense k-PGM / explicit features,prediction time,97.82051282051282,60.2748591895184,crossed,0.616178114912508
 skin,3,2,4,35,dense k-PGM / explicit features,stored model,94.23076923076923,62.89643181423545,crossed,0.6674723376204579
 skin,3,2,5,56,dense k-PGM / explicit features,training time,56.0,168.57091760072092,crossed,3.0101949571557305
-skin,3,2,5,56,dense k-PGM / explicit features,training memory (peak RSS),56.0,,before the grid (dense k-PGM costlier than the explicit features at every N),
+skin,3,2,5,56,dense k-PGM / explicit features,training memory (peak RSS),112.0,,before the grid (dense k-PGM costlier than the explicit features at every N),
 skin,3,2,5,56,dense k-PGM / explicit features,prediction time,160.53333333333333,82.41928371284698,crossed,0.5134091593408242
 skin,3,2,5,56,dense k-PGM / explicit features,stored model,156.8,99.84780378229348,crossed,0.6367844628972799
 skin,3,2,6,84,dense k-PGM / explicit features,training time,84.0,215.10347248975216,crossed,2.560755624878002
-skin,3,2,6,84,dense k-PGM / explicit features,training memory (peak RSS),84.0,,before the grid (dense k-PGM costlier than the explicit features at every N),
+skin,3,2,6,84,dense k-PGM / explicit features,training memory (peak RSS),162.6813987323647,,before the grid (dense k-PGM costlier than the explicit features at every N),
 skin,3,2,6,84,dense k-PGM / explicit features,prediction time,236.38095238095238,114.15219278593176,crossed,0.4829162063868991
 skin,3,2,6,84,dense k-PGM / explicit features,stored model,232.38095238095238,146.55934373862456,crossed,0.630685700514573
 skin,3,2,7,120,dense k-PGM / explicit features,training time,120.0,267.37641150332166,crossed,2.2281367625276807
-skin,3,2,7,120,dense k-PGM / explicit features,training memory (peak RSS),120.0,547.1925353585214,crossed,4.559937794654345
+skin,3,2,7,120,dense k-PGM / explicit features,training memory (peak RSS),213.62291495737216,547.1925353585214,crossed,2.5614880101589854
 skin,3,2,7,120,dense k-PGM / explicit features,prediction time,312.3076923076923,148.8603349102042,crossed,0.4766463925696193
 skin,3,2,7,120,dense k-PGM / explicit features,stored model,307.6923076923077,201.5148691203883,crossed,0.654923324641262
 skin,3,2,2,10,explicit features / Rc-PGM,training time,,2088.733003639716,crossed,
@@ -84,15 +84,15 @@ magic,10,2,4,1001,dense k-PGM / Rc-PGM,training memory (peak RSS),1003003.998000
 magic,10,2,4,1001,dense k-PGM / Rc-PGM,prediction time,4987.65594059406,2018.7322953281114,crossed,0.4047457000587872
 magic,10,2,4,1001,dense k-PGM / Rc-PGM,stored model,4960.4009900990095,5135.932775946358,crossed,1.0353866121302917
 magic,10,2,2,66,dense k-PGM / explicit features,training time,66.0,219.09137148352085,crossed,3.319566234598801
-magic,10,2,2,66,dense k-PGM / explicit features,training memory (peak RSS),66.0,269.5232931002252,crossed,4.083686259094321
+magic,10,2,2,66,dense k-PGM / explicit features,training memory (peak RSS),120.10338684574785,269.5232931002252,crossed,2.244094027476357
 magic,10,2,2,66,dense k-PGM / explicit features,prediction time,161.55882352941177,169.9216027869829,crossed,1.0517630611245983
 magic,10,2,2,66,dense k-PGM / explicit features,stored model,150.88235294117646,137.0011705402283,crossed,0.9079999606954702
 magic,10,2,3,286,dense k-PGM / explicit features,training time,286.0,556.4257787311174,crossed,1.9455446808780328
-magic,10,2,3,286,dense k-PGM / explicit features,training memory (peak RSS),286.0,249.9999999999999,crossed,0.8741258741258737
+magic,10,2,3,286,dense k-PGM / explicit features,training memory (peak RSS),425.16484543613865,249.9999999999999,crossed,0.588007222806832
 magic,10,2,3,286,dense k-PGM / explicit features,prediction time,609.3224043715848,457.4051491082601,crossed,0.7506783696555485
 magic,10,2,3,286,dense k-PGM / explicit features,stored model,592.1311475409836,543.1986337836145,crossed,0.9173620337984629
 magic,10,2,4,1001,dense k-PGM / explicit features,training time,1001.0,1687.1928218647345,crossed,1.6855073145501842
-magic,10,2,4,1001,dense k-PGM / explicit features,training memory (peak RSS),1001.0,499.99999999999983,crossed,0.49950049950049935
+magic,10,2,4,1001,dense k-PGM / explicit features,training memory (peak RSS),1248.4293081568605,499.99999999999983,crossed,0.40050325375505896
 magic,10,2,4,1001,dense k-PGM / explicit features,prediction time,1765.59900990099,987.8393624648935,crossed,0.5594924764487089
 magic,10,2,4,1001,dense k-PGM / explicit features,stored model,1738.3440594059407,1622.1147652797456,crossed,0.93313792313018
 magic,10,2,2,66,explicit features / Rc-PGM,training time,,58.87986564057525,crossed,
@@ -116,11 +116,11 @@ pendigits,16,10,3,969,dense k-PGM / Rc-PGM,training memory (peak RSS),939939.989
 pendigits,16,10,3,969,dense k-PGM / Rc-PGM,prediction time,11079.014134275618,4812.12583734942,crossed,0.4343460328714575
 pendigits,16,10,3,969,dense k-PGM / Rc-PGM,stored model,11059.611307420495,,beyond the grid (k-PGM cheaper at the largest N),
 pendigits,16,10,2,153,dense k-PGM / explicit features,training time,153.0,363.41227115777275,crossed,2.375243602338384
-pendigits,16,10,2,153,dense k-PGM / explicit features,training memory (peak RSS),153.0,361.5242967583604,crossed,2.3629039003814403
+pendigits,16,10,2,153,dense k-PGM / explicit features,training memory (peak RSS),556.9708628002327,361.5242967583604,crossed,0.6490901425987653
 pendigits,16,10,2,153,dense k-PGM / explicit features,prediction time,1500.3053892215569,621.5511040638203,crossed,0.4142830576555591
 pendigits,16,10,2,153,dense k-PGM / explicit features,stored model,1484.7305389221558,1446.0258795228424,crossed,0.9739315260347435
 pendigits,16,10,3,969,dense k-PGM / explicit features,training time,969.0,1775.996945551317,crossed,1.8328141852954767
-pendigits,16,10,3,969,dense k-PGM / explicit features,training memory (peak RSS),969.0,1726.0456193907078,crossed,1.7812648290925777
+pendigits,16,10,3,969,dense k-PGM / explicit features,training memory (peak RSS),3159.753305763774,1726.0456193907078,crossed,0.5462596134458316
 pendigits,16,10,3,969,dense k-PGM / explicit features,prediction time,9122.404004711425,4535.44682049609,crossed,0.4971767111118604
 pendigits,16,10,3,969,dense k-PGM / explicit features,stored model,9103.001177856302,,beyond the grid (dense k-PGM cheaper than the explicit features at the largest N),
 pendigits,16,10,2,153,explicit features / Rc-PGM,training time,,1139.6111334873542,crossed,
@@ -140,11 +140,11 @@ letter,16,26,3,969,dense k-PGM / Rc-PGM,training memory (peak RSS),939955.972478
 letter,16,26,3,969,dense k-PGM / Rc-PGM,prediction time,25933.608280254775,11667.424171104818,crossed,0.4498959051520846
 letter,16,26,3,969,dense k-PGM / Rc-PGM,stored model,25916.12101910828,,beyond the grid (k-PGM cheaper at the largest N),
 letter,16,26,2,153,dense k-PGM / explicit features,training time,153.0,384.59481992373463,crossed,2.513691633488462
-letter,16,26,2,153,dense k-PGM / explicit features,training memory (peak RSS),153.0,499.99999999999983,crossed,3.2679738562091494
+letter,16,26,2,153,dense k-PGM / explicit features,training memory (peak RSS),860.3917335959093,499.99999999999983,crossed,0.5811306414001757
 letter,16,26,2,153,dense k-PGM / explicit features,prediction time,3733.2,1580.5580449429972,crossed,0.4233788827126854
 letter,16,26,2,153,dense k-PGM / explicit features,stored model,3717.9,3654.276699299505,crossed,0.9828873017831316
 letter,16,26,3,969,dense k-PGM / explicit features,training time,969.0,1814.9871491393778,crossed,1.87305175349781
-letter,16,26,3,969,dense k-PGM / explicit features,training memory (peak RSS),969.0,3857.382178567683,crossed,3.9807865619893525
+letter,16,26,3,969,dense k-PGM / explicit features,training memory (peak RSS),5225.912263239719,3857.382178567683,crossed,0.738126088664252
 letter,16,26,3,969,dense k-PGM / explicit features,prediction time,24584.976645435243,11719.713423815623,crossed,0.4767022394545025
 letter,16,26,3,969,dense k-PGM / explicit features,stored model,24567.489384288747,,beyond the grid (dense k-PGM cheaper than the explicit features at the largest N),
 letter,16,26,2,153,explicit features / Rc-PGM,training time,,3176.6318536347603,crossed,

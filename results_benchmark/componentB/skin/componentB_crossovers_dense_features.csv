@@ -1,25 +1,25 @@
 c,dsym,quantity,theoretical,empirical,status,ratio
 2,10,training time,10.0,108.71801531797293,crossed,10.871801531797292
-2,10,training memory (peak RSS),10.0,,before the grid (dense k-PGM costlier than the explicit features at every N),
+2,10,training memory (peak RSS),20.0,,before the grid (dense k-PGM costlier than the explicit features at every N),
 2,10,prediction time,24.285714285714285,48.93761329086085,crossed,2.015078194329565
 2,10,stored model,21.428571428571427,,before the grid (dense k-PGM costlier than the explicit features at every N),
 3,20,training time,20.0,121.09033126301152,crossed,6.054516563150576
-3,20,training memory (peak RSS),20.0,999.9999999999998,crossed,49.999999999999986
+3,20,training memory (peak RSS),40.0,999.9999999999998,crossed,24.999999999999993
 3,20,prediction time,53.333333333333336,91.31542076588251,crossed,1.7121641393602969
 3,20,stored model,50.0,36.010981131630395,crossed,0.7202196226326079
 4,35,training time,35.0,139.97946445412705,crossed,3.9994132701179157
-4,35,training memory (peak RSS),35.0,999.9999999999998,crossed,28.571428571428566
+4,35,training memory (peak RSS),70.0,999.9999999999998,crossed,14.285714285714283
 4,35,prediction time,97.82051282051282,60.2748591895184,crossed,0.616178114912508
 4,35,stored model,94.23076923076923,62.89643181423545,crossed,0.6674723376204579
 5,56,training time,56.0,168.57091760072092,crossed,3.0101949571557305
-5,56,training memory (peak RSS),56.0,,before the grid (dense k-PGM costlier than the explicit features at every N),
+5,56,training memory (peak RSS),112.0,,before the grid (dense k-PGM costlier than the explicit features at every N),
 5,56,prediction time,160.53333333333333,82.41928371284698,crossed,0.5134091593408242
 5,56,stored model,156.8,99.84780378229348,crossed,0.6367844628972799
 6,84,training time,84.0,215.10347248975216,crossed,2.560755624878002
-6,84,training memory (peak RSS),84.0,,before the grid (dense k-PGM costlier than the explicit features at every N),
+6,84,training memory (peak RSS),162.6813987323647,,before the grid (dense k-PGM costlier than the explicit features at every N),
 6,84,prediction time,236.38095238095238,114.15219278593176,crossed,0.4829162063868991
 6,84,stored model,232.38095238095238,146.55934373862456,crossed,0.630685700514573
 7,120,training time,120.0,267.37641150332166,crossed,2.2281367625276807
-7,120,training memory (peak RSS),120.0,547.1925353585214,crossed,4.559937794654345
+7,120,training memory (peak RSS),213.62291495737216,547.1925353585214,crossed,2.5614880101589854
 7,120,prediction time,312.3076923076923,148.8603349102042,crossed,0.4766463925696193
 7,120,stored model,307.6923076923077,201.5148691203883,crossed,0.654923324641262

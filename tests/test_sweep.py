@@ -75,7 +75,7 @@ def test_the_training_time_threshold_falls_inside_every_grid():
                 "before the grid",  # Skin at c = 2: about 15 < 25
             ), (name, rec["c"])
             assert (
-                places[("dense k-PGM / explicit features", "training time and memory")]
+                places[("dense k-PGM / explicit features", "training time")]
                 != "beyond the grid"
             ), (name, rec["c"])
 

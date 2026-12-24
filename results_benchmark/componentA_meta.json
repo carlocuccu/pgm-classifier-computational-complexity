@@ -26,6 +26,7 @@
       "pred_thr": 757.6704545454545,
       "model_thr": 751.7045454545455,
       "feat_tr_thr": 210.0,
+      "feat_mem_thr": 419.24194500416394,
       "feat_pred_thr": 708.4261363636364,
       "feat_model_thr": 702.4602272727273
     },
@@ -44,6 +45,7 @@
       "pred_thr": 6.0,
       "model_thr": 4.0,
       "feat_tr_thr": 4.0,
+      "feat_mem_thr": 8.0,
       "feat_pred_thr": 8.0,
       "feat_model_thr": 6.0
     },
@@ -62,6 +64,7 @@
       "pred_thr": 23291.666666666668,
       "model_thr": 23237.5,
       "feat_tr_thr": 715.0,
+      "feat_mem_thr": 730.2857964032428,
       "feat_pred_thr": 884.1363636363636,
       "feat_model_thr": 829.969696969697
     },
@@ -80,6 +83,7 @@
       "pred_thr": 358.05405405405406,
       "model_thr": 350.27027027027026,
       "feat_tr_thr": 36.0,
+      "feat_mem_thr": 111.4558719396486,
       "feat_pred_thr": 263.2972972972973,
       "feat_model_thr": 255.51351351351352
     },
@@ -98,6 +102,7 @@
       "pred_thr": 3208134.901960784,
       "model_thr": 3207686.274509804,
       "feat_tr_thr": 11440.0,
+      "feat_mem_thr": 11456.765639277937,
       "feat_pred_thr": 12381.56862745098,
       "feat_model_thr": 11932.941176470587
     },
@@ -116,6 +121,7 @@
       "pred_thr": 77401.64864864865,
       "model_thr": 77374.5945945946,
       "feat_tr_thr": 5005.0,
+      "feat_mem_thr": 6093.917860678426,
       "feat_pred_thr": 10129.151351351351,
       "feat_model_thr": 10102.097297297298
     }

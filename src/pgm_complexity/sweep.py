@@ -89,7 +89,8 @@ PLAN_ROWS = (
     ("dense k-PGM / Rc-PGM", "training memory (implementation)", "tr_mem_thr_impl"),
     ("dense k-PGM / Rc-PGM", "prediction time", "pred_thr"),
     ("dense k-PGM / Rc-PGM", "stored model", "model_thr"),
-    ("dense k-PGM / explicit features", "training time and memory", "feat_tr_thr"),
+    ("dense k-PGM / explicit features", "training time", "feat_tr_thr"),
+    ("dense k-PGM / explicit features", "training memory", "feat_mem_thr"),
     ("dense k-PGM / explicit features", "prediction time", "feat_pred_thr"),
     ("dense k-PGM / explicit features", "stored model", "feat_model_thr"),
 )

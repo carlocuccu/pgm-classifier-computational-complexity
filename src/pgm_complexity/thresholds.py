@@ -59,7 +59,8 @@ def cost_proxies(N, d, dsym, l, r=None):
     operators (l d_sym^2). The copy of the largest class (n_max d_sym) is
     dominated by the reduced vectors and is not counted. Dense
     k-PGM: the N x N matrix (N^2). k-PGM with explicit features: the feature
-    matrix (N d_sym).
+    matrix and its factors (N d_sym) and the l class matrices M_j (l r^2),
+    which the fit builds and the stored model keeps.
 
     Prediction (per test sample) and stored model. Rc-PGM: reduction of the
     test sample (d d_sym) and the l quadratic forms (l d_sym^2); model
@@ -85,7 +86,7 @@ def cost_proxies(N, d, dsym, l, r=None):
         },
         "kpgm_features": {
             "train_time": N * d * dsym + N * dsym * min(N, dsym),
-            "train_mem": N * dsym,
+            "train_mem": N * dsym + l * r**2,
             "pred_time": d * dsym + r * dsym + l * r**2,
             "pred_mem": dsym * r + l * r**2,
         },
@@ -159,8 +160,10 @@ def thresholds(N, d_raw, c, l, r_g=None):
     r_g defaults to min(N, d_sym), the largest possible rank.
 
     The ``feat_*`` keys are the thresholds above which the k-PGM with explicit
-    features is cheaper than the dense k-PGM. ``feat_tr_thr``: training time
-    and training memory, N > d_sym for both. ``feat_pred_thr``: prediction
+    features is cheaper than the dense k-PGM. ``feat_tr_thr``: training time,
+    N > d_sym. ``feat_mem_thr``: training memory, N^2 > N d_sym + l r^2, i.e.
+    N > q(d_sym, l r^2); at full rank, d_sym (1 + sqrt(1 + 4 l)) / 2, and
+    never for N <= d_sym. ``feat_pred_thr``: prediction
     time, N (d + r) > d d_sym + r d_sym + l r^2, i.e.
     N > d_sym + l r^2 / (d + r). ``feat_model_thr``: stored model,
     N (d + r) > d_sym r + l r^2.
@@ -176,6 +179,7 @@ def thresholds(N, d_raw, c, l, r_g=None):
         "pred_thr": (d * ds + l * ds**2) / (d + r),
         "model_thr": l * ds**2 / (d + r),
         "feat_tr_thr": float(ds),
+        "feat_mem_thr": _quadratic_threshold(ds, l * r**2),
         "feat_pred_thr": ds + l * r**2 / (d + r),
         "feat_model_thr": (ds * r + l * r**2) / (d + r),
     }

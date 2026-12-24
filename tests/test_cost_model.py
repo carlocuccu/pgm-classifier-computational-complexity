@@ -117,12 +117,23 @@ def test_feature_dual_prediction_does_not_depend_on_n(d_raw, c, l):
 
 @pytest.mark.parametrize("d_raw,c,l", GRID)
 def test_feature_dual_beats_the_dense_dual_in_training_exactly_past_d_sym(d_raw, c, l):
-    """In training time and memory the two duals cross at N = d_sym."""
+    """In training time the two duals cross at N = d_sym. In training memory,
+    with the class matrices M_j (l r^2) held by the fit, the k-PGM with
+    explicit features is never the smaller for N <= d_sym and always beyond
+    the full-rank threshold d_sym (1 + sqrt(1 + 4 l)) / 2; in between the
+    exact condition N > q(d_sym, l r^2) decides, with the rank at N."""
     ds, d = dsym_of(d_raw, c), d_raw + 1
-    for n in range(1, 3 * ds + 2):
+    full = ds * (1 + math.sqrt(1 + 4 * l)) / 2
+    for n in range(1, int(3 * full) + 3):
         p = cost_proxies(n, d, ds, l)
         assert (p["kpgm_features"]["train_time"] < p["kpgm"]["train_time"]) is (n > ds)
-        assert (p["kpgm_features"]["train_mem"] < p["kpgm"]["train_mem"]) is (n > ds)
+        smaller = p["kpgm_features"]["train_mem"] < p["kpgm"]["train_mem"]
+        r = min(n, ds)
+        assert smaller is (n > thresholds(n, d_raw, c, l, r_g=r)["feat_mem_thr"])
+        if n <= ds:
+            assert not smaller
+        if n > full:
+            assert smaller
 
 
 @pytest.mark.parametrize("d_raw,c,l", GRID)
@@ -134,6 +145,9 @@ def test_feature_thresholds_against_the_dense_dual_match_the_proxies(d_raw, c, l
     for r in sorted({1, max(1, ds // 2), ds}):
         thr = thresholds(4 * ds, d_raw, c, l, r_g=r)
         assert thr["feat_tr_thr"] == ds
+        assert thr["feat_mem_thr"] == pytest.approx(
+            (ds + math.sqrt(ds * ds + 4 * l * r * r)) / 2
+        )
         for key, metric in (
             ("feat_pred_thr", "pred_time"),
             ("feat_model_thr", "pred_mem"),
@@ -157,5 +171,6 @@ def test_threshold_values():
     assert thr["model_thr"] == pytest.approx(2 * ds**2 / (d + ds))
     # The k-PGM with explicit features against the dense k-PGM, at r = d_sym.
     assert thr["feat_tr_thr"] == ds
+    assert thr["feat_mem_thr"] == pytest.approx(ds * (1 + 3) / 2)
     assert thr["feat_pred_thr"] == pytest.approx(ds + 2 * ds**2 / (d + ds))
     assert thr["feat_model_thr"] == pytest.approx(3 * ds**2 / (d + ds))
