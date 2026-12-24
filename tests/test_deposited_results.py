@@ -250,10 +250,11 @@ def test_component_b_thresholds_follow_from_the_code(results, harness, name, c):
 
 
 def test_the_classifiers_agree_where_n_exceeds_dsym(results, harness):
-    """The four realizations are one classifier. Where N < d_sym the spectrum
-    has eigenvalues at the threshold and a few test labels may differ; the
-    deposited runs have two such cells, both on Skin Segmentation (N = 25 at
-    c = 6 and 7)."""
+    """The four realizations are one classifier. Where N < d_sym a test vector
+    can lie, to rounding, outside the retained subspace: its scores without the
+    completion are near zero, and the completion of the Rc-PGM, equal for every
+    class, can turn them into a tie. The deposited runs have two such cells,
+    both on Skin Segmentation (N = 25 at c = 6 and 7)."""
     differing = []
     for name, (b, meta) in results["b_runs"].items():
         for c in meta["copies"]:
